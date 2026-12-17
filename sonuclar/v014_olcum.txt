@@ -1,0 +1,122 @@
+# VisionC 0.14 olcumleri — 2026-12-13 (kaynak: kod/visionc.c sha256 89b40fd7c8dfe64e)
+# makine: 2 cekirdekli sanal makine (Intel Xeon 2.3 GHz, 8 GB); sure olcumleri makinede baska is yokken, tek kosuda
+# ham satirlar (sure, bellek, geri acma): sonuclar/kiyas.csv
+
+## kiyas: chr21_5M ve chr21, -3..-9 (sikistir + ac + karsilastir)
+chr21_5M   visionc  -3                 1.2291 bit/baz      5.4 sn    133 MB  OK
+chr21_5M   visionc  -4                 1.2192 bit/baz      7.5 sn    149 MB  OK
+chr21_5M   visionc  -5                 1.2126 bit/baz      9.8 sn    545 MB  OK
+chr21_5M   visionc  -6                 1.2072 bit/baz     14.4 sn    609 MB  OK
+chr21_5M   visionc  -7                 1.2059 bit/baz     19.9 sn    737 MB  OK
+chr21_5M   visionc  -8                 1.2048 bit/baz     32.5 sn   2193 MB  OK
+chr21_5M   visionc  -9                 1.2048 bit/baz    103.6 sn   2211 MB  OK
+chr21      visionc  -3                 1.5600 bit/baz     39.1 sn    173 MB  OK
+chr21      visionc  -4                 1.5363 bit/baz     63.5 sn    189 MB  OK
+chr21      visionc  -5                 1.5240 bit/baz    101.9 sn    584 MB  OK
+chr21      visionc  -6                 1.5168 bit/baz    146.6 sn    648 MB  OK
+chr21      visionc  -7                 1.5142 bit/baz    232.6 sn    776 MB  OK
+chr21      visionc  -8                 1.5125 bit/baz    412.0 sn   2232 MB  OK
+chr21      visionc  -9                 1.5125 bit/baz   1394.7 sn   2267 MB  OK
+
+## ayni kosuda hizli seviyeler ve rakipler (chr21; JARVIS3 acilmadi: yalniz sikistirma)
+chr21      jarvis3  -l 16              1.6355 bit/baz     10.8 sn    206 MB  doğrulanmadı
+chr21      jarvis3  -l 26              1.5618 bit/baz     44.2 sn   3960 MB  doğrulanmadı
+chr21      jarvis3  -l 33              1.5203 bit/baz    157.4 sn   1294 MB  doğrulanmadı
+chr21      jarvis3  -l 36              1.5161 bit/baz    413.7 sn   5338 MB  doğrulanmadı
+chr21      geco3    -l 8               1.5806 bit/baz     72.6 sn   1827 MB  OK
+chr21      naf      --level 22         1.7755 bit/baz     32.5 sn   3267 MB  OK
+chr21      zstd     -19 --long=27      1.7752 bit/baz     43.4 sn    136 MB  OK
+chr21      xz       -9e                1.7757 bit/baz     57.8 sn    329 MB  OK
+chr21      bzip2    -9                 2.0590 bit/baz      2.4 sn     89 MB  OK
+chr21      visionc  -0                 2.0000 bit/baz      0.1 sn     39 MB  OK
+chr21      visionc  -1                 1.7442 bit/baz      1.7 sn     71 MB  OK
+chr21      visionc  -2                 1.5614 bit/baz      5.4 sn    144 MB  OK
+
+## kucuk setler ve E. coli'nin butun seviyeleri (bayt, bit/baz, sikistirma suresi; hepsi acilip dogrulandi)
+chr20_8M -7 bayt=1521481 bpb=1.521481 sik_s=36.1 OK
+chr20_8M -8 bayt=1520849 bpb=1.520849 sik_s=68.4 OK
+chr20_8M -9 bayt=1520524 bpb=1.520524 sik_s=191.2 OK
+chr21_5M -7 bayt=753681 bpb=1.205890 sik_s=19.5 OK
+chr21_5M -8 bayt=752981 bpb=1.204770 sik_s=32.7 OK
+chr21_5M -9 bayt=752981 bpb=1.204770 sik_s=105.6 OK
+chr21_1M_rnd -7 bayt=215081 bpb=1.720648 sik_s=2.6 OK
+chr21_1M_rnd -8 bayt=215181 bpb=1.721448 sik_s=4.1 OK
+chr21_1M_rnd -9 bayt=215081 bpb=1.720648 sik_s=12.6 OK
+ecoli -7 bayt=1050776 bpb=1.812194 sik_s=13.9 OK
+ecoli -8 bayt=1051343 bpb=1.813172 sik_s=19.2 OK
+ecoli -9 bayt=1050697 bpb=1.812058 sik_s=64.4 OK
+mito -7 bayt=3192 bpb=1.663150 sik_s=0.1 OK
+mito -8 bayt=3270 bpb=1.703791 sik_s=0.1 OK
+mito -9 bayt=3192 bpb=1.663150 sik_s=0.2 OK
+ecoli -1 bayt=1139241 bpb=1.964763 sik_s=0.3 OK
+ecoli -2 bayt=1107840 bpb=1.910608 sik_s=0.6 OK
+ecoli -3 bayt=1054134 bpb=1.817986 sik_s=4.8 OK
+ecoli -4 bayt=1053150 bpb=1.816289 sik_s=6.5 OK
+ecoli -5 bayt=1051708 bpb=1.813802 sik_s=8.8 OK
+ecoli -6 bayt=1051307 bpb=1.813110 sik_s=11.4 OK
+
+## kodon modeli: dis dogrulama (gelistirmede hic kullanilmamis veriler; nf-core/test-datasets, kayit e5a49a97; tek olcum; -7)
+## kodonsuz = ayni program, DNACM_OZ=1023 (0.13 modeli); JARVIS3 (surum 519b431) = denenen seviyelerin en iyisi:
+## kucuk genomlarda -l 12, 16, 20, 24; kivi ve insan kromozomunda ayrica -l 26, 33, 36
+veri                    baz        kodonsuz   0.14 (-7)  bit/baz   fark     JARVIS3 (en iyi seviye)   geri acma
+bacteroides_fragilis    5248938    1241930    1212076    1.8474    -2.40%   1263933 (-l 20)           OK
+haemophilus_influenzae  1890469     430570     416433    1.7622    -3.28%    438686 (-l 24)           OK
+portiera_aleyrodidarum   358242      78052      76870    1.7166    -1.51%     80491 (-l 20)           OK
+plazmit_pUTI89           114230      26931      26665    1.8675    -0.99%     27350 (-l 20)           OK
+sarscov2                  29829       7192       7131    1.9125    -0.85%      7275 (-l 16)           OK
+maya_chrI                230218      51818      51596    1.7929    -0.43%     52562 (-l 16)           OK
+kivi_chr1               6999598    1371329    1371398    1.5674    +0.005%  1376879 (-l 36; 12-36 denendi)   OK
+insan_chr22_GRCh38     37237030    6826049    6825982    1.4665    -0.001%  6838176 (-l 36; 16, 33, 36)     OK
+
+## kodon modeli: deney dokumu (E. coli 4638690 baz, -7; taban = 0.13: 1080385 bayt)
+konum mod 3, hizli yerel tablolar (6 girdi)                        1068229   -1.13%
+  (saglama: konum mod 2 ile                                        1080541   +0.01%)
+cerceve takibi, 3 sinif (zincir ayrimi yok)                        1066839   -1.25%
+6 sinif, ters-tamamlayici bag yok                                  1065706   -1.36%
+7 sinif + ters-tamamlayici bag, puan ortalamasi 2^-5, 6 tablo      1056356   -2.22%
+ayni, ortalama 2^-6, puanlama 3. derece, 6 tablo (1,2,3,5,6,7)     1049933   -2.82%
+tablo alt kumeleri: {1,2,3,5,7} +155 bayt, {2,3,5,7} +466, {2,3,5,6} +386, {2,3,5} +839, {3,5,7} +1001
+programdaki: 3 tablo (2,3,5), maliyet tablodan                     1050776   -2.74%
+sure bedeli (kullanici islemci suresi, chr21_5M): 6 tablo + log2: -3 +%32, -7 +%13; programdaki: -3 +%13, -7 +%5
+  kiyasta (chr21; 0.13 bir onceki olcumden): -3 37 -> 39 s, -4 62 -> 64 s, -5 95 -> 102 s, -6 148 -> 147 s, -7 233 -> 233 s
+insan verisi (-7, bayt; 0.13 -> 0.14): chr21 7199368 -> 7199629; chr21_5M 753659 -> 753681; chr20_8M 1521477 -> 1521481
+
+## T2T: kayip nerede? VisionC 0.13 -7; referans = T2T kiti kosusunun (13,7 GB, tablolar H=26 K=28 T=27, k=12 R=22) ayni bazlardaki cikti boyu
+## (yuzdeler o kosunun kumulatif baytina gore; + = daha buyuk dosya)
+# E1: tek parcada JARVIS3 (Run56 ayari; bu makinenin bellegine sigsin diye -cm 14 -> 13 ve iki -rm'de k 14 -> 13, gerisi ayni)
+parca (T2T chr1)                 VisionC 0.13 -7           JARVIS3 Run56 (kucultulmus)
+110-150 M (uydu dizileri), 40 M  3219489 (0.6439) 196 s    3293393 (0.6587) 508 s, 4.2 GB     VisionC %2.2 kucuk
+20-50 M (tekil), 30 M            5809528 (1.5492) 171 s    5849323 (1.5598) 316 s             VisionC %0.68 kucuk
+# E2: chr1 (248 M baz), tablolar T2T'deki doluluk oranina indirilmis (1/16: plan 1.07 GB)
+ayar                                   50 M      100 M     248 M
+H=22 K=24 T=23, k=12 R=18 x16 (T2T orani)  +0.440%   +0.619%   +0.651%
+  H 22 -> 23                           +0.423%   +0.592%   +0.612%
+  K 24 -> 25                           +0.436%   +0.598%   -
+  R 18 -> 22 (dizin 16 kat)            +0.082%   -         -
+  k=13 dogrudan dizin R=26 x4           +0.057%   -0.015% (90 M)
+# mini model: chr1'in ilk 62 M bazi, tablolar 1/64 (H=20 K=22 T=21)
+tohum dizini                           yuva/dizi   62 M'de   hiz (M baz/s)
+k=12 R=16 x16 (T2T orani)               %1.6        +1.210%   0.19
+k=12 R=18 x16                           %6.5        +0.704%   0.17
+k=12 R=20 x16                           %26         +0.219%   0.16
+k=12 R=18 x64                           %26         +0.322%   0.11
+k=13 R=20 x16                           %26         +0.195%   0.18
+k=12 R=16 + ikinci olcek k=14           %1.6        +0.355%   0.15
+butce kuralinin karsiligi: H=20 K=19 T=20, k=13 R=20 x16       +0.211%
+# chr1 + chr2 (491 M baz), tablolar 1/8
+kural                                             248 M     418 M     490 M
+eski: H=23 K=25 T=24, k=12 R=19 x16 (dizin %1.7)      +0.368%   +0.443%   +0.458%
+yeni: H=23 K=22 T=23, k=13 R=23 x16 (dizin %27)       -0.347%   -0.362%   -0.358%
+# butce kuralinin sectigi boyutlar (DNACM_PLAN_N=3117292120): -7, 13.7 GB: H=26 K=25 T=26, k=13 R=26 x16 (0.13: H=26 K=28 T=27, k=12 R=22 x16)
+#   12.7 GB: H=25 K=26 T=27, k=13 R=26 x16 | 10 GB: H=24 K=24 T=24, k=13 R=26 x16 | 9.5 GB: H=25 K=26 T=27, k=12 R=24 x16 | -8, 13.7 GB: H=26 K=27 T=27, k=12 R=24 x32
+# T2T'nin kendisinde olculen (kit 7, 2026-12-13; butce 14777974784 bayt, -7: H=26 K=26 T=27, k=13 R=26 x16): 542.246.478 bayt,
+#   431 dk. 0.13 (542.440.775, 341 dk) ile fark yalniz -%0,036; ON GORU TUTMADI. 0.14 - 0.13, 200 M bazlik pencereler:
+#   200-400 M -%0,45, 600-800 M -%0,27, 1000-1200 M -%0,12, 1400-1600 M -%0,01, 2000-2200 M +%0,07, 2800-3000 M +%0,38.
+#   chr1 -%0,36 ve chr2 -%0,41 olcek modelini (-%0,36) dogruluyor; kazanc genom boyunca azaliyor ve ikinci yarida kayba donuyor.
+#   Olcek modeli (chr1 + chr2) genomun ikinci yarisindaki birikimli etkiyi gostermiyor. Kural 0.14.1'de geri alindi.
+#   Ayrinti: sonuclar/t2t_kit_sonuc.txt.
+
+## sinir seviyesi icin denenip alinmayanlar (chr20_8M, -7; taban 1521477 bayt)
+ikinci, hizli uyarlanan sayac (12 ek girdi): hiz 2^-2 +1293, 2^-3 +354, 2^-4 +72, 2^-5 +52, 2^-6 +142; yalniz 6/8/11/12. dereceler -131
+aralikli baglam modelleri (6 desen): -744 (E. coli'de +266)
+kodon sinifiyla karistirici kumesi: E. coli -%0.05, chr21_5M +%0.03

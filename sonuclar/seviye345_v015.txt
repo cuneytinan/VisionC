@@ -1,0 +1,28 @@
+# VisionC seviye 3-4-5 olcumleri — 2026-12-14 (2 cekirdekli sanal makine, Intel Xeon 2.3 GHz, 8 GB)
+# kaynak: kod/visionc.c 0.15 (sha256 7d9dc24c66da49b2). gcc -O3 -march=native (kod/kiyas.py). Seviye numaralari 0.15'in (3 = 0.14'un 4'u, 4 = 5, 5 = 6).
+# Her satir: sikistir + ac + ozgun diziyle karsilastir (hepsi OK). Sure: duvar saati, tek kosu; olcumler sirasinda makinenin ikinci
+# cekirdeginde baska bir sikistirma kosuyordu (sureler yaklasik; oranlar etkilenmez).
+# 0.15'te seviye 3: 2 karistirici (0.14'te 1); insanda -%0,2, bakteride ~0, sure ayni (chr21 91,2 -> 91,3 s; fare chr19 137 -> 142 s).
+
+veri                    baz |    -3 bayt bit/baz  sik s   MB |    -4 bayt bit/baz  sik s   MB |    -5 bayt bit/baz  sik s   MB
+mito                  15354 |       3271  1.7043    0.0   20 |       3267  1.7022    0.1   20 |       3267  1.7022    0.1   21
+sarscov2              29829 |       7207  1.9329    0.0   28 |       7205  1.9323    0.0   28 |       7205  1.9323    0.1   30
+plazmit_pUTI89       114230 |      26776  1.8752    0.1   78 |      26739  1.8726    0.2   78 |      26739  1.8726    0.2   86
+maya_chrI            230218 |      51753  1.7984    0.3  144 |      51677  1.7958    0.4  144 |      51671  1.7956    0.4  160
+portiera             358242 |      77116  1.7221    0.6  144 |      76971  1.7189    0.8  275 |      76949  1.7184    1.1  307
+h_influenzae        1890469 |     417295  1.7659    3.2  146 |     416681  1.7633    4.4  541 |     416570  1.7628    5.5  605
+ecoli               4638690 |    1052542  1.8152    8.5  149 |    1051708  1.8138   11.3  546 |    1051307  1.8131   15.2  610
+b_fragilis          5248938 |    1214310  1.8508    9.7  150 |    1213177  1.8490   14.5  545 |    1212462  1.8479   17.4  609
+kivi_chr1           6999598 |    1381027  1.5784   15.2  152 |    1378027  1.5750   19.7  548 |    1372305  1.5684   27.7  611
+insan_chr22        37237030 |    6907923  1.4841   89.8  188 |    6866860  1.4753  124.4  584 |    6837157  1.4689  182.6  648
+chr21              38038571 |    7287297  1.5326  100.7  189 |    7246558  1.5240  124.9  584 |    7211891  1.5168  194.6  649
+mm_chr19           58220004 |   11868753  1.6309  137.0  213 |   11803672  1.6219  198.6  609 |   11755254  1.6153  302.2  673
+chr20              63944257 |   12332451  1.5429  155.0  220 |   12254882  1.5332  232.0  615 |   12195417  1.5258  360.0  679
+
+# Ayar taramasi (yalniz sikistirma; ecoli, b_fragilis, chr21_5M, chr20_8M; sonra chr21 ve fare chr19): seviye 3'te SSE -%0,3-0,4 / +%15-20 sure,
+#   16 yerine 32 isaretci -%0,45 / +%46; seviye 4'te SSE kapali +%0,2 / -%13-24 sure, ir 0 +%0,05 / -%5-22; seviye 5'te k=20 dizini kapali
+#   ~0 / -%4-10 (kucuk verilerde; buyuk dizide uzun tekrar dizini gerekli oldugu icin alinmadi). Alinan yalniz seviye 3'te 2 karistirici.
+
+# Butun genom (t2t, 3.117.292.120 baz), -M olmadan, yalniz sikistirma: seviye 3, 0.14.2 ayari (1 karistirici) 567486785 bayt (1.4564), 7850 s
+#   (es zamanli kosu); 0.15 (2 karistirici) 565259538 bayt (1.4506, -%0,39), 7311 s (tek basina). -M olmadan hafif seviyenin tablolari
+#   20 bitle sinirli; seviye 2 (568136179 bayt, 705 s) ile fark yalniz %0,5: genomda seviye 3-7 ayni -M butcesiyle olculmeli.

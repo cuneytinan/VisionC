@@ -1,0 +1,92 @@
+# T2T (CHM13 v2.0) — VisionC T2T kiti ile bir dizüstü bilgisayarda (WSL2), 2026-12-12/13
+# Durum: JARVIS3 (Run56), VisionC 0.13 -7 (kit 6) ve VisionC 0.14 -7 (kit 7) aynı makinede, aynı diziyle sıkıştırıldı;
+# AÇMA DOĞRULAMALARI YAPILMADI (2. ve 4. iş). Süreler yaklaşık (makinede ara ara tarayıcı açıktı).
+# JARVIS3 bu makinede yayımlanan sonucunu tekrar üretti (539.137.262 bayt; yayımlanan 539.129.963, %0,001 fark).
+# VisionC 0.14: büyük dizide tohum dizini kuralı (k=13, 2^26 kova x 16); 0.14.1 bu kuralı geri aldı (bütün genomda kazandırmadı).
+
+T2T (CHM13 v2.0) sonuçları — VisionC T2T kiti
+Dizi: 3,117,292,120 baz (HumanGenome tablosu: 3,117,292,120)
+
+araç                                bayt  bit/baz  sıkıştırma      açma  tepe RAM  doğrulama
+JARVIS3 (Run56, 2024)        539,137,262   1.3836      413 dk         -   13.8 GB  -
+VisionC 0.14 -7              542,246,478   1.3916      431 dk         -   13.5 GB  -
+VisionC 0.13 -7              542,440,775   1.3921      341 dk         -   12.7 GB  -
+VisionC 0.11.1 -7            542,717,816   1.3928      372 dk         -   12.7 GB  -
+
+Yayımlanan (HumanGenome README): JARVIS3 Run56 539,129,963 bayt = 1.384, 641 dk, 13.7 GB (i7-6700).
+VisionC 0.13 (ve 0.11.1): bütçe 13700000000 bayt, tablolar -7: H=26 K=28 T=27 R=22, tohum k=12 x 16 yuva, plan 13.66 GB
+VisionC 0.14: bütçe 14777974784 bayt (JARVIS3'ün bu makinedeki tepe belleği), tablolar -7: H=26 K=26 T=27 R=26, tohum k=13 x 16 yuva, plan 14.47 GB
+(tepe RAM: GiB; JARVIS3 14.431.616 KiB, VisionC 0.13 13.319.544 KiB, VisionC 0.14 14.106.196 KiB)
+
+## kromozom başına bit/baz (bütün genom tek dizi olarak sıkıştırılırken; kod/t2t_profil.py, kitin bölge bölge kayıtlarından)
+bölge   M baz    0.13    0.14  JARVIS3  0.14-0.13 bayt       %  0.14/JARVIS3 %
+chr1    248.4  1.4019  1.3969   1.4014         -154796   -0.36           -0.32
+chr2    242.7  1.5334  1.5271   1.5240         -191949   -0.41           +0.20
+chr3    201.1  1.5186  1.5138   1.5066         -119538   -0.31           +0.48
+chr4    193.6  1.4928  1.4894   1.4804          -81241   -0.22           +0.61
+chr5    182.0  1.5020  1.4995   1.4900          -55342   -0.16           +0.64
+chr6    172.1  1.5125  1.5109   1.5016          -34171   -0.11           +0.62
+chr7    160.6  1.4460  1.4459   1.4350           -2191   -0.01           +0.76
+chr8    146.3  1.5108  1.5100   1.4979          -15377   -0.06           +0.81
+chr9    150.6  1.1687  1.1689   1.1640            4048   +0.02           +0.42
+chr10   134.8  1.4863  1.4871   1.4780           12667   +0.05           +0.61
+chr11   135.1  1.4796  1.4805   1.4664           15987   +0.06           +0.96
+chr12   133.3  1.4868  1.4876   1.4802           13027   +0.05           +0.50
+chr13   113.6  1.3519  1.3534   1.3478           21154   +0.11           +0.41
+chr14   101.2  1.3579  1.3593   1.3460           17887   +0.10           +0.99
+chr15    99.8  1.2293  1.2315   1.2181           27212   +0.18           +1.10
+chr16    96.3  1.1961  1.1978   1.1913           20055   +0.14           +0.55
+chr17    84.3  1.3619  1.3642   1.3547           24377   +0.17           +0.70
+chr18    80.5  1.4690  1.4695   1.4594            5065   +0.03           +0.69
+chr19    61.7  1.1928  1.2012   1.1839           65271   +0.71           +1.46
+chr20    66.2  1.4070  1.4089   1.4159           15822   +0.14           -0.50
+chr21    45.1  1.1964  1.1987   1.1662           12647   +0.19           +2.79
+chr22    51.3  1.0111  1.0147   1.0173           23453   +0.36           -0.25
+chrX    154.3  1.3670  1.3735   1.3543          125170   +0.47           +1.42
+chrY     62.5  0.2869  0.2941   0.2978           56209   +2.51           -1.23
+ortak  3117.3                                  -194553   -0.04           +0.57
+(chrY satırı kaydın bittiği yere kadar; JARVIS3'ün konumu 5 sn'de bir okunan girdi konumu, hata ~100 bin baz.)
+
+## 0.14 - 0.13, 200 M bazlık pencereler (aynı bazlarda; - = 0.14 küçük)
+  200- 400 M     -168962 bayt   -0.446%
+  400- 600 M     -131616 bayt   -0.343%
+  600- 800 M     -100269 bayt   -0.268%
+  800-1000 M      -71111 bayt   -0.189%
+ 1000-1200 M      -47068 bayt   -0.124%
+ 1200-1400 M       -7911 bayt   -0.022%
+ 1400-1600 M       -2527 bayt   -0.007%
+ 1600-1800 M       +3709 bayt   +0.011%
+ 1800-2000 M      +23531 bayt   +0.063%
+ 2000-2200 M      +26025 bayt   +0.074%
+ 2200-2400 M      +45664 bayt   +0.141%
+ 2400-2600 M      +44651 bayt   +0.137%
+ 2600-2800 M      +85115 bayt   +0.249%
+ 2800-3000 M     +116657 bayt   +0.381%
+
+## makine
+tarih: 2026-12-12 22:25:04
+JARVIS3: 077f7aa339142d956d8ddd71a6ff90ddf11b3d66
+VisionC: VisionC 0.13 - DNA kayipsiz sikistirici
+gcc: gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+cekirdek: 6.6.87.2-microsoft-standard-WSL2
+CPU(s):                               16 (8 çekirdek, dizüstü)
+               total        used        free      shared  buff/cache   available
+Mem:              19           0          18           0           0          18
+
+## veri
+chm13v2.0.fa.gz sha256: f274b0ee8bc1bca18d231d0eb80d764650d7f02d1fe07c43819e21168224304d
+chm13v2.0.fa.gz bayt: 981185361
+HS.seq baz: 3117292120  (HumanGenome tablosu: 3117292120)
+
+## günlük
+[2026-12-12 10:10:35] test: GEÇTİ (JARVIS3 188749 bayt, VisionC -7 190244 bayt; hepsi birebir geri açıldı)
+[2026-12-12 11:09:28] VisionC -7 sıkıştırma başladı (bellek bütçesi 13700000000 bayt: JARVIS3 Run56'nın yayımlanan tepe belleği, 13,7 GB)
+[2026-12-12 17:21:21] VisionC -7 sıkıştırma bitti: 542717816 bayt; cikis=0 sure_s=22313.3 tepe_kb=13319652   (VisionC 0.11.1)
+[2026-12-12 22:26:56] test: GEÇTİ (JARVIS3 188749 bayt, VisionC -7 190120 bayt; hepsi birebir geri açıldı)
+[2026-12-12 22:27:24] VisionC -7 sıkıştırma başladı (bellek bütçesi 13700000000 bayt: JARVIS3 Run56'nın yayımlanan tepe belleği, 13,7 GB)
+[2026-12-13 04:08:24] VisionC -7 sıkıştırma bitti: 542440775 bayt; cikis=0 sure_s=20459.8 tepe_kb=13319544   (VisionC 0.13)
+[2026-12-13 04:08:24] JARVIS3 sıkıştırma başladı (Run56 ayarları; yayımlanan süre 641 dk)
+[2026-12-13 11:01:33] JARVIS3 sıkıştırma bitti: 539137262 bayt; cikis=0 sure_s=24788.4 tepe_kb=14431616
+[2026-12-13 13:28:36] test: GEÇTİ (JARVIS3 188749 bayt, VisionC -7 190121 bayt; hepsi birebir geri açıldı)
+[2026-12-13 13:28:36] VisionC -7 sıkıştırma başladı (bellek bütçesi 14777974784 bayt: JARVIS3'ün bu makinede ölçülen tepe belleği)
+[2026-12-13 20:39:48] VisionC -7 sıkıştırma bitti: 542246478 bayt; cikis=0 sure_s=25871.2 tepe_kb=14106196   (VisionC 0.14)

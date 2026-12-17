@@ -1,0 +1,36 @@
+# VisionC 0.13 tasinabilirlik matrisi — 2026-12-12
+# kaynak: kod/visionc.c sha256 0c2a630b04e8faf5; arsiv: kod/visionc_v09.c aa978124057e5164, kod/visionc_v08.c 71a41e3f710569d7
+# komut: python3 kod/test/girdi_uret.py /tmp/g veri && kod/test/tasinabilirlik.sh kod/visionc.c /tmp/g
+# 108 dosya = 12 girdi x 5 ayar (varsayilan = -7, eski_model = -E -8, seviye0, seviye1, seviye2) + 16 ayar kumesi x 3 girdi (t5, t6, t8):
+#   otomatik tablo, kucuk model, tekrarsiz, zincir agac ir=0, indelsiz/k2siz, seviye -3/-4/-5/-8/-9, -8 duzeltme tablosu kapali (v0.9 uyumu),
+#   butce (-M 1.2G), rejim_ozel, rejim_alt, hizli_ozel1, hizli_ozel2
+# eski surum uyumu: -E -8 ciktisi = v0.8 varsayilan ciktisi (12 girdi); -8 DNACM_OZ=511 ciktisi = v0.9 varsayilan ciktisi (3 girdi); eski acicilar bu dosyalari aciyor
+# 0.11.1 ve 0.12 dosyalari (72 + 102 = 174) 0.13 ile dogru aciliyor; -0, -1, -2, -E -8 ciktisi 0.12 ile bayt bayt ayni (48/48)
+# araclar: gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0; Ubuntu clang version 18.1.3 (1ubuntu1); capraz derleyiciler + qemu-user (arm64, s390x, i686, armhf)
+# bulanik test ayrica tohum 5 ve 11 ile (UBSan + ASan): her biri 300 gidis-donus + 600 bozuk dosya, hata 0
+
+
+
+varyant                      sikistirma=referans    referansi acma        
+gcc_O0                       108 esit, 0 farkli     108 dogru, 0 yanlis   
+gcc_O2                       108 esit, 0 farkli     108 dogru, 0 yanlis   
+gcc_O3_native                108 esit, 0 farkli     108 dogru, 0 yanlis   
+gcc_Os                       108 esit, 0 farkli     108 dogru, 0 yanlis   
+gcc_O3_native_fastmath       108 esit, 0 farkli     108 dogru, 0 yanlis   
+clang_O2                     108 esit, 0 farkli     108 dogru, 0 yanlis   
+clang_O3_native_fastmath     108 esit, 0 farkli     108 dogru, 0 yanlis   
+gcc_ubsan_asan               108 esit, 0 farkli     108 dogru, 0 yanlis   
+arm64                        108 esit, 0 farkli     108 dogru, 0 yanlis   
+s390x_buyuk_endian           108 esit, 0 farkli     108 dogru, 0 yanlis   
+i686_32bit                   108 esit, 0 farkli     108 dogru, 0 yanlis   
+armhf_32bit                  108 esit, 0 farkli     108 dogru, 0 yanlis   
+
+Eski surum uyumu (-E ciktisi = visionc_v08.c ciktisi):
+  v0.8 ile ayni: 12, farkli: 0; v0.8'in actigi -E dosyasi: 12
+Eski surum uyumu (-8, duzeltme tablosu kapali, ciktisi = visionc_v09.c varsayilan ciktisi):
+  v0.9 ile ayni: 3, farkli: 0; v0.9'un actigi -8 dosyasi: 3
+
+Saglamlik (gcc_ubsan_asan):
+bulanik: 300 gidis-donus, 600 bozuk dosya; hata 0
+
+SONUC: HEPSI TAMAM (12 varyant)

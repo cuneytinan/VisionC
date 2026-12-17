@@ -2,8 +2,9 @@
 
 Kullanım: python3 -I kod/pareto.py sonuclar/kiyas.csv sonuclar/pareto.html [--hepsi]
 x ekseni: sıkıştırma süresi (log), y ekseni: bit/baz. Her araç ailesinin Pareto eğrisi çizilir.
-Süreler makineden makineye kıyaslanamaz: her veri setinde yalnız o setin en son ölçüldüğü makinenin satırları ve her
-(araç, ayar) için en son satır kullanılır. --hepsi bütün satırları çizer.
+Süreler makineden makineye (ve aynı türden makinede günden güne) kıyaslanamaz: her veri setinde yalnız o setin en son
+ölçüldüğü makinenin, en son ölçüm gününün satırları ve her (araç, ayar) için en son satır kullanılır. --hepsi bütün
+satırları çizer.
 """
 import csv, sys, math, html
 from collections import defaultdict
@@ -16,10 +17,10 @@ for r in rows:
     by[r['veri']].append(r)
 if not hepsi:
     for veri, rs in list(by.items()):
-        mak = rs[-1]['makine']
+        mak, gun = rs[-1]['makine'], rs[-1]['zaman'][:10]
         son = {}
         for r in rs:
-            if r['makine'] == mak:
+            if r['makine'] == mak and r['zaman'][:10] == gun:
                 son[(r['arac'], r['ayar'])] = r
         by[veri] = list(son.values())
 

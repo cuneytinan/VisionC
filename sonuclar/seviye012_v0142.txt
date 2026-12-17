@@ -1,0 +1,26 @@
+# VisionC seviye 0-1-2 olcumleri — 2026-12-13 (2 cekirdekli sanal makine, Intel Xeon 2.3 GHz, 8 GB; makinede baska is yokken)
+# kaynak: kod/visionc.c 0.14.2 (sha256 020b9968ee52ee15); onceki: 0.14.1 (c2acca29). gcc -O3 -march=native (kod/kiyas.py).
+# Her satir: sikistir + ac + ozgun diziyle karsilastir (hepsi OK). Sure: duvar saati, tek kosu (kucuk dosyalarda 0.1 s cozunurluk).
+# t2t = T2T-CHM13 v2.0, 3.117.292.120 baz (T2T kitiyle ayni on isleme). Veri kaynaklari: kod/veri_indir.sh.
+# 0.14.2: seviye 1 baglam dereceleri 1, 11 -> 1, 6, 11; seviye 2: 1, 11 + 4 isaretci -> 1, 4, 8, 11 + 6 isaretci, dogrulama esigi 22 -> 24.
+
+veri                      baz | -0 bit/baz |     -1 bayt bit/baz  sik s   ac s    MB   0.14.1 |     -2 bayt bit/baz  sik s   ac s    MB   0.14.1
+mito                   15354 |     2.0159 |       3232  1.6840    0.0    0.0    16   -0.83% |       3257  1.6970    0.0    0.0    17   +0.12% 
+sarscov2               29829 |     2.0091 |       7237  1.9409    0.0    0.0    17   -0.17% |       7217  1.9356    0.0    0.0    17   +0.00% 
+plazmit_pUTI89        114230 |     2.0023 |      27715  1.9410    0.0    0.0    17   -1.70% |      27109  1.8986    0.0    0.0    17   -0.37% 
+maya_chrI             230218 |     2.0012 |      55313  1.9221    0.0    0.0    17   -0.27% |      52043  1.8085    0.0    0.0    17   +0.08% 
+portiera              358242 |     2.0007 |      79179  1.7682    0.0    0.0    35   -0.42% |      78660  1.7566    0.1    0.1    39   -0.37% 
+h_influenzae        1890469 |     2.0001 |     444869  1.8826    0.2    0.2    36   -1.21% |     435363  1.8423    0.4    0.4    53   -0.88% 
+ecoli               4638690 |     2.0001 |   1121572  1.9343    0.4    0.4    39   -1.55% |   1095201  1.8888    0.8    0.9   104   -1.14% 
+b_fragilis          5248938 |     2.0001 |   1276972  1.9463    0.5    0.5    40   -0.87% |   1255049  1.9128    0.9    1.0   105   -0.70% 
+kivi_chr1           6999598 |     2.0000 |   1568438  1.7926    0.6    0.7    42   -0.31% |   1398715  1.5986    1.3    1.3   107   -0.23% 
+insan_chr22        37237030 |     2.0000 |   7849944  1.6865    2.8    3.3    70   -0.54% |   7019155  1.5080    7.8    8.4   143   -0.53% 
+chr21              38038571 |     2.0000 |   8260447  1.7373    3.0    3.5    71   -0.40% |   7387885  1.5538    7.8    8.4   144   -0.49% 
+mm_chr19           58220004 |     2.0000 |  12965322  1.7816    4.2    5.5    90   -0.32% |  12013041  1.6507   12.8   13.7   168   -0.35% 
+chr20              63944257 |     2.0000 |  13542780  1.6943    5.6    6.6    96   -0.44% |  12505119  1.5645   14.4   14.9   175   -0.42% 
+t2t             3117292120 |     2.0000 | 636067490  1.6324  223.3  258.4  3007   -0.24% | 568136179  1.4580  705.0  697.5  3814   -0.37% 
+
+# -0 (2 bit): buyuk dizide 2,0000 bit/baz (kucuk dosyada baslik payi); t2t: 779.323.069 bayt, sikistirma 12.8 s, acma 15.2 s, 2975 MB.
+# Ayar taramasi (yalniz sikistirma; ecoli, b_fragilis, chr20_8M, chr21, mm_chr19): 1,6,11 seviye 1'de neredeyse bedava;
+#   1,4,8,11 ve 1,6,12 daha iyi ama +%15-30 sure ya da 3,5 kat bellek. Seviye 2'de 6 isaretci + esik 24 en iyi denge;
+#   tohum 11/14, dusurme esigi 8/10, karistirici kaymasi 15/17: anlamli kazanc yok.

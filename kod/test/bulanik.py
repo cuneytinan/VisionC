@@ -1,7 +1,8 @@
 """VisionC bulanık testi (fuzz): rastgele FASTA benzeri / ikili dosyalar ve bozulmuş .vc dosyaları.
 
 1) Gidiş-dönüş: her üretilen dosya sıkıştırılıp açılır, bayt bayt aynı olmalı. Sıkıştırma seçenekleri de rastgeledir
-   (seviye, -E eski model, v0.9 model alanları): başlıktaki ayar bloğunun bütün yolları ve bozuk hâlleri denenir.
+   (seviye, model bileşenlerinin alanları, hızlı çekirdeğin açık ayarları): başlıktaki ayar bloğunun bütün yolları
+   ve bozuk hâlleri denenir.
 2) Bozuk dosya: geçerli .vc dosyalarının baytları değiştirilir / kesilir / sonuna çöp eklenir. Açıcı ya 1 ya 2 ile
    çıkmalı; 0 ile çıktıysa çıktı özgün dosyayla aynı olmalı. Çökme (sinyal) ya da temizleyici iletisi hatadır.
 Kullanım: python3 bulanik.py visionc_ikilisi [adet=500] [tohum=1]
@@ -93,16 +94,37 @@ def kos(*a, ortam=None):
 def secenek(rng):
     """Rastgele sıkıştırma seçenekleri: (argümanlar, ortam değişkenleri)."""
     a, e = [], {}
-    if rng.random() < 0.15:
-        a.append('-E')
+    sv = None
     if rng.random() < 0.3:
-        a.append('-' + str(rng.choice([0, 3, 4, 5, 6, 7, 8, 9])))   # 1 ve 2 henüz yok
-    elif rng.random() < 0.2:
-        a.append('-0')                                                # 2 bit yolu (ham akışlar) sık sınansın
+        sv = rng.choice([0, 1, 2, 3, 4, 5])
+    elif rng.random() < 0.3:
+        sv = rng.choice([0, 1, 2])                                    # 2 bit ve hızlı çekirdek yolları sık sınansın
+    if sv is not None:
+        a.append('-' + str(sv))
+    elif rng.random() < 0.85:
+        a.append('-5')                                                # 0.16'dan beri bayraksız = -2; ana model yolu eskisi gibi sık sınansın
+    if sv in (1, 2) and rng.random() < 0.6:                           # hızlı çekirdeğin açık ayar alanları (başlıkta kimlik 0)
+        e['DNACM_HCM'] = ','.join(str(rng.choice([1, 2, 3, 5, 8, 10, 13, 16, 24, 32])) for _ in range(rng.randint(1, 4)))
+        e['DNACM_HHB'] = str(rng.randint(12, 16))
+        e['DNACM_HNP'] = str(rng.randint(0, 8))
+        rk = rng.randint(8, 32)
+        dw = rng.randint(1, 32)
+        e['DNACM_HRK'] = str(rk)
+        e['DNACM_HIB'] = str(rng.randint(12, 16))
+        e['DNACM_HVT'] = str(rng.randint(1, 32))
+        e['DNACM_HDW'] = str(dw)
+        e['DNACM_HDT'] = str(rng.randint(0, dw))
+        e['DNACM_HRC'] = str(rng.randint(0, 1))
+        e['DNACM_HXCM'] = str(rng.randint(0, 1))
+        e['DNACM_HAGAC'] = str(rng.randint(0, 2))
+        e['DNACM_HLIM'] = str(rng.randint(1, 15))
+        e['DNACM_HCL'] = str(rng.choice([0, 1, 24, 100, 2047]))
+        e['DNACM_HMSH'] = str(rng.randint(8, 24))
+        e['DNACM_HSMR'] = str(rng.randint(1, 12))
     if rng.random() < 0.1:
         a += ['-M', rng.choice(['1.2G', '1300M', '1500000000'])]   # bellek bütçesi yolu (T2T kiti bunu kullanır)
     if rng.random() < 0.3:
-        e['DNACM_OZ'] = str(rng.randint(0, 511))
+        e['DNACM_OZ'] = str(rng.randint(0, 2047))                       # 512 = düzeltme tablosu, 1024 = kodon modeli
         e['DNACM_YER'] = str(rng.choice([1, 2]))
         e['DNACM_YR'] = ','.join(str(rng.randint(0, 15)) for _ in range(5))
         for ad in ('DNACM_HAR', 'DNACM_HAR2', 'DNACM_GCR'):

@@ -4,11 +4,11 @@
 # Run56'nın yayımlanan 13,7 GB'ı, JARVIS3 önce koşmuşsa onun bu makinede ölçülen tepe belleği).
 # WSL2 Ubuntu (veya herhangi bir Ubuntu/Debian) içinde çalışır. Windows'ta BASLAT.bat bunu çağırır.
 #
-# Kullanım: bash t2t.sh [hepsi|hiz|kur|test|veri|vc_c|vc_d|jarvis_c|jarvis_d|visionc|rapor]
+# Kullanım: bash t2t.sh [hepsi|hiz|kur|test|veri|vc_c|vc_d|jarvis_c|jarvis_d|sikistir|visionc|rapor]
 #   Dört ayrı iş (her biri tek başına koşturulabilir; biten işler atlanır, eksik ön adımlar önce yapılır):
 #     vc_c     = VisionC sıkıştırma (her seviye)        vc_d     = VisionC açma + karşılaştırma
 #     jarvis_c = JARVIS3 sıkıştırma (Run56 ayarları)     jarvis_d = JARVIS3 açma + karşılaştırma
-#   hepsi = kur -> test -> veri -> vc_c -> vc_d -> jarvis_c -> jarvis_d   (visionc = vc_c + vc_d)
+#   hepsi = kur -> test -> veri -> vc_c -> vc_d -> jarvis_c -> jarvis_d   (visionc = vc_c + vc_d; sikistir = vc_c + jarvis_c)
 #   hiz   = kur -> test -> veri, sonra iki aracı T2T'de birkaç dakika koşturup bu makinedeki hızlarından süreyi tahmin eder
 #   Uzun adımlarda dakikada bir ilerleme satırı: yüzde, hız, adımın kalan süresi, kitin tahmini bitişi (sonuc/ILERLEME.txt).
 # Ortam: VC_IS=çalışma klasörü (varsayılan ~/visionc_t2t), VC_APT=0 paket kurulumunu atlar,
@@ -16,8 +16,11 @@
 #        VC_SEVIYE="7" (sırayla koşulacak VisionC seviyeleri; 7 varsayılan seviye; "7 9" ile en yüksek oran da),
 #        VC_HIZ_SN=150 (hız testinde araç başına saniye)
 set -euo pipefail
-KITSURUM=5   # 1: VisionC 0.4 (Aralık 7); 2: VisionC 0.10.1 + seviyeler; 3: VisionC 0.11; 4: VisionC 0.11.1 + ilerleme ve hız testi;
-             # 5: dört ayrı iş (VisionC sıkıştır / aç, JARVIS3 sıkıştır / aç), VisionC önce
+KITSURUM=7   # 1: VisionC 0.4 (Aralık 7); 2: VisionC 0.10.1 + seviyeler; 3: VisionC 0.11; 4: VisionC 0.11.1 + ilerleme ve hız testi;
+             # 5: dört ayrı iş (VisionC sıkıştır / aç, JARVIS3 sıkıştır / aç), VisionC önce;
+             # 6: VisionC 0.13 (seviye 1, 2; düzeltme tablosu); VisionC sürümü değişince önceki sürümün sonuçları onceki_<sürüm>/
+             #    klasörüne taşınıp yeniden üretilir; sikistir işi (iki sıkıştırma arka arkaya); bölge bölge maliyet profili;
+             # 7: VisionC 0.14 (kodon modeli; büyük dizide bütçeye göre tohum dizini: T2T'de k=13, 2^26 kova x 16 yuva)
 KIT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Yalnız bu bilgisayarın WSL'inde koşar: SSH ile bağlı olunan uzak bir makinede (ör. bir projenin geliştirme sunucusu)
 # yanlışlıkla 13,7 GB / saatlerce çalışmasın. Bilerek başka bir Linux'ta çalıştırmak için: VC_YEREL=1
@@ -34,7 +37,7 @@ W="${VC_IS:-$HOME/visionc_t2t}"
 SONUC="$KIT/sonuc"
 mkdir -p "$W/bin" "$SONUC"
 SEVIYELER="${VC_SEVIYE:-7}"
-for s in $SEVIYELER; do case "$s" in [03-9]) ;; *) echo "VC_SEVIYE yalniz 0 ve 3-9 olabilir (1 ve 2 henuz yok): $SEVIYELER"; exit 1 ;; esac; done
+for s in $SEVIYELER; do case "$s" in [0-9]) ;; *) echo "VC_SEVIYE yalniz 0-9 rakamlari olabilir: $SEVIYELER"; exit 1 ;; esac; done
 J="$W/bin/JARVIS3_2024"
 V="$W/bin/visionc"
 JCOMMIT=077f7aa339142d956d8ddd71a6ff90ddf11b3d66   # cobilab/jarvis3, 2024-05-10: Run56 yayımlandığı tarihteki sürüm
@@ -45,14 +48,26 @@ JARGS=(-lr 0.01 -hs 248 -cm 1:1:0:0.9/0:0:0:0 -cm 3:1:0:0.9/0:0:0:0 -cm 6:1:0:0.
 
 log() { echo "[$(date '+%F %T')] $*" | tee -a "$W/gunluk.txt"; cp -f "$W/gunluk.txt" "$SONUC/gunluk.txt" 2>/dev/null || true; }
 bitti() { [ -f "$W/.bitti_$1" ]; }
-# kitteki VisionC kaynağı derlenmiş ikiliden farklı bir sürümse (eski kit): VisionC yeniden derlenir ve test edilir,
-# VisionC sonuçları yeniden üretilir; JARVIS3 ve veri adımları korunur. Aynı sürümse kurulum ve test tekrarlanmaz.
+# kitteki VisionC kaynağı derlenmiş ikiliden farklı bir sürümse: VisionC yeniden derlenir ve test edilir. Önceki sürümün
+# biten VisionC sonuçları (sıkıştırılmış dosya, süre/bellek, günlük, işaretler) $W/onceki_<sürüm>/ klasörüne taşınır ve
+# yeni sürümle yeniden üretilir (0.13'te -3..-9 çıktısı değişti); rapor önceki sürümlerin satırlarını da gösterir.
+# JARVIS3 ve veri adımları korunur. Aynı sürümse hiçbir şey tekrarlanmaz.
 VC_KAYNAK_SURUM=$(sed -n 's/^#define SURUM "\(.*\)".*/\1/p' "$KIT/visionc.c")
 if [ -f "$W/.bitti_kur" ]; then
     vc_ikili=$( { "$V" 2>&1 || true; } | head -1 )
     case "$vc_ikili" in
         "VisionC $VC_KAYNAK_SURUM -"*) ;;
-        *) rm -f "$W/.bitti_kur" "$W/.bitti_test" "$W"/.bitti_visionc* "$W"/.bitti_vc_c* ;;
+        *) rm -f "$W/.bitti_kur" "$W/.bitti_test"
+           eski=$(echo "$vc_ikili" | sed -n 's/^VisionC \([^ ]*\) -.*/\1/p'); eski="${eski:-bilinmeyen}"
+           if ls "$W"/visionc[0-9]_c.txt > /dev/null 2>&1; then
+               A="$W/onceki_$eski"; mkdir -p "$A"
+               for f in "$W"/HS[0-9].vc "$W"/visionc[0-9]_* "$W"/visionc_butce.txt "$W"/.bitti_vc_c[0-9] "$W"/.bitti_visionc[0-9]; do
+                   if [ -e "$f" ]; then mv -f "$f" "$A"/; fi
+               done
+               echo "VisionC $VC_KAYNAK_SURUM derlenip test edilecek; VisionC $eski sonuçları $A klasörüne taşındı, yeni sürümle yeniden üretilecek."
+           else
+               echo "VisionC $VC_KAYNAK_SURUM derlenip test edilecek (önceki: ${vc_ikili:-yok})."
+           fi ;;
     esac
 fi
 echo "$KITSURUM" > "$W/.kit_surum"
@@ -73,7 +88,7 @@ olc() { local out=$1; shift; python3 "$W/olc.py" "$out" "$@"; }
 # ilerleme ve hız ölçümü. JARVIS3 ilerleme yazmaz ama sıkıştırırken girdiyi baştan sona sırayla okur: okuma konumu
 # (/proc/PID/fdinfo) ilerlemedir; açarken yazdığı dosyanın boyu. VisionC binde bir ilerleme satırı yazar (günlükten okunur).
 cat > "$W/izle.py" <<'EOF'
-import json, os, re, signal, subprocess, sys, time
+import json, os, re, shutil, signal, subprocess, sys, time
 GUN = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz']
 YAYIN_J = 641 * 60                      # JARVIS3 Run56 yayımlanan sıkıştırma süresi (i7-6700), saniye
 KABA_V7 = 5.5 * 3600                    # VisionC -7 kaba tahmin (kromozom ölçümlerinden büyütme), saniye
@@ -166,13 +181,23 @@ def izle(W, SONUC, tur, olcpid, log, sev):
     N = bazsay(W); ad = {'jc': 'JARVIS3 sıkıştırma', 'jd': 'JARVIS3 açma'}.get(tur) or \
         (f'VisionC -{tur[2:]} ' + ('sıkıştırma' if tur[1] == 'c' else 'açma'))
     t0 = time.time(); ornek = []; sonraki = t0 + 30
+    # bölge bölge maliyet profili, doğrudan sonuc/profil/'e (iş yarıda kesilse de kalır): JARVIS3 için 5 sn'de bir okuma konumu +
+    # çıktı boyu; VisionC bunu kendi günlüğüne yazar, günlüğün kopyası dakikada bir buraya alınır
+    P = os.path.join(SONUC, 'profil'); os.makedirs(P, exist_ok=True); prof = None
+    if tur == 'jc':
+        prof = open(os.path.join(P, 'jarvis3.csv'), 'w', buffering=1); prof.write('zaman_s,okunan_baz,yazilan_bayt\n')
     while canli(olcpid):
         time.sleep(5)
         pid = cocuk(olcpid) or olcpid; x = oran(tur[:2] if tur[0] == 'j' else 'v', pid, W, log, N)
         now = time.time()
         if x: ornek.append((now, x)); ornek = ornek[-120:]
+        if prof and x:
+            try: prof.write(f'{now - t0:.0f},{round(x * N)},{os.path.getsize(os.path.join(W, "HS.seq.jc"))}\n')
+            except OSError: pass
         if now < sonraki: continue
         sonraki = now + 60; r = egim(ornek[-24:], N) if len(ornek) >= 3 else None
+        try: shutil.copyfile(log, os.path.join(P, os.path.basename(log)))
+        except OSError: pass
         if r is None and len(ornek) >= 2: r = egim(ornek, N)
         kalan = (1 - x) * N / r if (x and r) else None
         if r: 
@@ -281,8 +306,10 @@ kos_izle() {
 
 adim_kur() {
     if bitti kur; then return 0; fi
-    if [ "${VC_APT:-1}" = 1 ]; then
-        log "kur: Ubuntu paketleri kuruluyor (sudo şifren istenebilir)"
+    eksik=""
+    for k in gcc make git seqtk wget python3; do command -v "$k" > /dev/null 2>&1 || eksik="$eksik $k"; done
+    if [ "${VC_APT:-1}" = 1 ] && [ -n "$eksik" ]; then          # paketler zaten kuruluysa şifre sorulmaz
+        log "kur: Ubuntu paketleri kuruluyor (eksik:$eksik; sudo şifren istenebilir)"
         sudo apt-get update -qq || hata "apt-get update"
         sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq build-essential git seqtk wget python3 > /dev/null || hata "paket kurulumu"
     fi
@@ -349,9 +376,17 @@ adim_veri() {
     isaretle veri
 }
 
+kromozomlar() {   # bölge bölge karşılaştırma için kromozom sınırları (HS.seq'teki ACGT sırasıyla); bir kez, hata olursa geçilir
+    [ -s "$SONUC/kromozomlar.txt" ] && return 0
+    [ -f "$W/chm13v2.0.fa.gz" ] || return 0
+    seqtk comp "$W/chm13v2.0.fa.gz" | awk -v N="$(stat -c %s "$W/HS.seq")" 'BEGIN { OFS = "\t"; b = 0; print "kromozom", "baslangic", "baz" }
+        { n = $3 + $4 + $5 + $6; print $1, b, n; b += n } END { if (b != N) print "UYARI: toplam " b " != HS.seq " N }' \
+        > "$SONUC/kromozomlar.txt.gecici" && mv -f "$SONUC/kromozomlar.txt.gecici" "$SONUC/kromozomlar.txt"
+}
+
 adim_jarvis_c() {   # 3. iş
     if bitti jarvis_c; then log "JARVIS3 sıkıştırma daha önce bitmiş: $(cat "$W/jarvis_c.txt" 2>/dev/null)"; return 0; fi
-    adim_test; adim_veri
+    adim_test; adim_veri; kromozomlar || true
     log "JARVIS3 sıkıştırma başladı (Run56 ayarları; yayımlanan süre 641 dk)"
     kos_izle jc "$W/jarvis_c.txt" "$W/jarvis_c.log" "$J" "${JARGS[@]}" HS.seq || hata "JARVIS3 sıkıştırma (bkz. $W/jarvis_c.log)"
     log "JARVIS3 sıkıştırma bitti: $(stat -c %s "$W/HS.seq.jc") bayt; $(cat "$W/jarvis_c.txt")"
@@ -361,7 +396,7 @@ adim_jarvis_c() {   # 3. iş
 adim_vc_c() {   # 1. iş: adim_vc_c <seviye> — yalnız sıkıştırma
     local s=$1
     if bitti vc_c$s || bitti visionc$s; then log "VisionC -$s sıkıştırma daha önce bitmiş: $(cat "$W/visionc${s}_c.txt" 2>/dev/null)"; return 0; fi
-    adim_test; adim_veri
+    adim_test; adim_veri; kromozomlar || true
     local butce="${VC_BUTCE:-}" kaynak="VC_BUTCE"
     if [ -z "$butce" ] && [ -f "$W/jarvis_c.txt" ]; then
         butce=$(( $(sed -n 's/.*tepe_kb=\([0-9]*\).*/\1/p' "$W/jarvis_c.txt") * 1024 )); kaynak="JARVIS3'ün bu makinede ölçülen tepe belleği"; fi
@@ -412,6 +447,21 @@ adim_hiz() {
 }
 
 rapor() {
+    python3 - "$W" "$SEVIYELER" "$SONUC" <<'EOF' || true
+import os, re, shutil, sys
+W, SEV, SONUC = sys.argv[1], sys.argv[2].split(), sys.argv[3]   # bölge bölge maliyet profilleri -> sonuc/profil/
+P = os.path.join(SONUC, 'profil'); os.makedirs(P, exist_ok=True)
+for d in [W] + sorted(os.path.join(W, x) for x in os.listdir(W) if x.startswith('onceki_')):
+    for f in os.listdir(d):
+        m = re.fullmatch(r'visionc(\d)_c\.log', f)
+        if not m: continue
+        t = open(os.path.join(d, f), errors='replace').read(); sm = re.search(r'VisionC (\S+) \|', t)
+        if not sm: continue
+        satir = re.findall(r'cikti (\d+) bayt i=(\d+)', t[sm.end():])
+        if satir:
+            with open(os.path.join(P, f'visionc_{sm.group(1)}_{m.group(1)}.csv'), 'w') as o:
+                o.write('baz,bayt\n'); o.writelines(f'{i},{b}\n' for b, i in satir)
+EOF
     python3 - "$W" "$SEVIYELER" > "$SONUC/T2T_SONUC.txt" <<'EOF'
 import os, re, sys
 W, SEV = sys.argv[1], sys.argv[2].split()
@@ -440,6 +490,11 @@ def tablolar(s):
 print(f"{'araç':<26}{'bayt':>14}{'bit/baz':>9}{'sıkıştırma':>12}{'açma':>10}{'tepe RAM':>10}  doğrulama")
 satirlar = [('JARVIS3 (Run56, 2024)', 'HS.seq.jc', 'jarvis_c.txt', 'jarvis_d.txt', 'jarvis_cmp.txt')]
 satirlar += [(f'VisionC {surum()} -{s}', f'HS{s}.vc', f'visionc{s}_c.txt', f'visionc{s}_d.txt', f'visionc{s}_cmp.txt') for s in SEV]
+for x in sorted(os.listdir(W)):                # önceki VisionC sürümlerinin sonuçları (kit güncellenince taşınanlar)
+    if x.startswith('onceki_'):
+        for f in sorted(os.listdir(os.path.join(W, x))):
+            m = re.fullmatch(r'visionc(\d)_c\.txt', f)
+            if m: s = m.group(1); satirlar.append((f'VisionC {x[7:]} -{s} (önceki)', f'{x}/HS{s}.vc', f'{x}/visionc{s}_c.txt', f'{x}/visionc{s}_d.txt', f'{x}/visionc{s}_cmp.txt'))
 for ad, z, c, d, k in satirlar:
     b, C, D = boy(z), oku(c), oku(d)
     if b is None and not C: continue
@@ -450,6 +505,13 @@ for ad, z, c, d, k in satirlar:
     print(f"{ad:<26}{(f'{b:,}' if b else '-'):>14}{bpb:>9}{sc:>12}{sd:>10}{(f'{ram:.1f} GB' if ram else '-'):>10}  {txt(k)}")
 print('\nYayımlanan (HumanGenome README): JARVIS3 Run56 539,129,963 bayt = 1.384, 641 dk, 13.7 GB (i7-6700);')
 print('JARVIS3 1.381 satırının betiği/süresi/RAM bilgisi yok. VisionC bütçesi (bayt): ' + txt('visionc_butce.txt'))
+for s in SEV:                                  # açma başka bir VisionC sürümüyle yapıldıysa (kit güncellendiyse) yaz
+    pc, pd = os.path.join(W, f'visionc{s}_c.log'), os.path.join(W, f'visionc{s}_d.log')
+    if os.path.exists(pc) and os.path.exists(pd):
+        mc = re.search(r'VisionC (\S+) \|', open(pc, errors='replace').read())
+        md = re.search(r'VisionC (\S+) \| acma', open(pd, errors='replace').read())
+        if mc and md and mc.group(1) != md.group(1):
+            print(f'VisionC -{s}: sıkıştırma {mc.group(1)} ile, açma {md.group(1)} ile yapıldı (açma doğrulaması yukarıda).')
 tb = [t for t in (tablolar(s) for s in SEV) if t]
 if tb: print('VisionC tablo boyları (bit): ' + '; '.join(tb))
 EOF
@@ -466,11 +528,13 @@ case "${1:-hepsi}" in
     kur)      adim_kur ;;
     test)     adim_test ;;
     veri)     adim_veri ;;
-    vc_c)     for s in $SEVIYELER; do adim_vc_c "$s"; done; log "İŞ BİTTİ: VisionC sıkıştırma (sıradaki: 2_VISIONC_AC.bat)" ;;
-    vc_d)     for s in $SEVIYELER; do adim_vc_d "$s"; done; log "İŞ BİTTİ: VisionC açma (sıradaki: 3_JARVIS3_SIKISTIR.bat)" ;;
-    visionc)  for s in $SEVIYELER; do adim_vc_c "$s"; adim_vc_d "$s"; done ;;
-    jarvis_c) adim_jarvis_c; log "İŞ BİTTİ: JARVIS3 sıkıştırma (sıradaki: 4_JARVIS3_AC.bat)" ;;
-    jarvis_d) adim_jarvis_d; log "İŞ BİTTİ: JARVIS3 açma (dört iş tamam)" ;;
+    vc_c)     adim_test; for s in $SEVIYELER; do adim_vc_c "$s"; done; log "İŞ BİTTİ: VisionC sıkıştırma (sıradaki: 2_VISIONC_AC.bat)" ;;
+    vc_d)     adim_test; for s in $SEVIYELER; do adim_vc_d "$s"; done; log "İŞ BİTTİ: VisionC açma (sıradaki: 3_JARVIS3_SIKISTIR.bat)" ;;
+    visionc)  adim_test; for s in $SEVIYELER; do adim_vc_c "$s"; adim_vc_d "$s"; done ;;
+    jarvis_c) adim_test; adim_jarvis_c; log "İŞ BİTTİ: JARVIS3 sıkıştırma (sıradaki: 4_JARVIS3_AC.bat)" ;;
+    sikistir) adim_test; for s in $SEVIYELER; do adim_vc_c "$s"; done; adim_jarvis_c
+              log "İŞ BİTTİ: iki sıkıştırma (VisionC, JARVIS3; sıradaki: 2_VISIONC_AC.bat ve 4_JARVIS3_AC.bat)"; rapor ;;
+    jarvis_d) adim_test; adim_jarvis_d; log "İŞ BİTTİ: JARVIS3 açma (dört iş tamam)" ;;
     rapor)    rapor ;;
-    *) echo "kullanım: bash t2t.sh [hepsi|hiz|kur|test|veri|vc_c|vc_d|jarvis_c|jarvis_d|visionc|rapor]"; exit 1 ;;
+    *) echo "kullanım: bash t2t.sh [hepsi|hiz|kur|test|veri|vc_c|vc_d|jarvis_c|jarvis_d|sikistir|visionc|rapor]"; exit 1 ;;
 esac

@@ -1,0 +1,284 @@
+VisionC 0.15.2 seviye tablosu (seviye 0-5; her satır: sıkıştır + aç + özgün diziyle karşılaştır)
+Kit: kit_tablo/SEVIYE_TABLOSU.bat, 14-15 Aralık 2026, tek makine. 201 ölçümün hepsi OK.
+Not: kitin ilk sürümü T2T'nin baz sayısını kısayolun boyundan okudu (27); T2T satırlarının bit/baz değeri burada
+3.117.292.120 bazla yeniden hesaplandı (bayt, süre ve doğrulama değişmedi). Süreler yaklaşık: makinede tarayıcı açıktı.
+T2T -4 ve -5 kitin ikinci başlatılışında ölçüldü (koşu bir kez durdurulup kaldığı yerden sürdürüldü).
+T2T -6 (iki satır) 15–16 Aralık'ta kit_tablo/GENOM_SEVIYE6.bat ile aynı makinede ölçüldü (makinede başka programlar açıktı).
+
+  tarih: 2026-12-15 00:48:28
+  VisionC: VisionC 0.15.2 - DNA kayipsiz sikistirici
+  kaynak sha256: 644b52ca6ea6925423fed44f2daf5cdcd5740fdb7a30b3be1db6c367330bdc6a
+  gcc: gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+  cekirdek: 6.6.87.2-microsoft-standard-WSL2
+  CPU(s):                               16
+  işlemci: 8 çekirdekli dizüstü işlemcisi (16 iş parçacığı)
+                 total        used        free      shared  buff/cache   available
+  Mem:              19           0          18           0           0          18
+
+mito (15.354 baz)
+  -0                      3869 bayt   2.0159 bit/baz  sık     0.00 s  aç     0.00 s       12 MB  OK
+  -1                      3232 bayt   1.6840 bit/baz  sık     0.00 s  aç     0.00 s       12 MB  OK
+  -2                      3257 bayt   1.6970 bit/baz  sık     0.00 s  aç     0.00 s       12 MB  OK
+  -3                      3271 bayt   1.7043 bit/baz  sık     0.04 s  aç     0.03 s       20 MB  OK
+  -4                      3267 bayt   1.7022 bit/baz  sık     0.03 s  aç     0.03 s       20 MB  OK
+  -5                      3267 bayt   1.7022 bit/baz  sık     0.04 s  aç     0.04 s       20 MB  OK
+
+sarscov2 (29.829 baz)
+  -0                      7491 bayt   2.0091 bit/baz  sık     0.00 s  aç     0.00 s       12 MB  OK
+  -1                      7237 bayt   1.9409 bit/baz  sık     0.00 s  aç     0.00 s       12 MB  OK
+  -2                      7217 bayt   1.9356 bit/baz  sık     0.00 s  aç     0.01 s       12 MB  OK
+  -3                      7207 bayt   1.9329 bit/baz  sık     0.03 s  aç     0.03 s       28 MB  OK
+  -4                      7205 bayt   1.9323 bit/baz  sık     0.04 s  aç     0.04 s       28 MB  OK
+  -5                      7205 bayt   1.9323 bit/baz  sık     0.04 s  aç     0.04 s       30 MB  OK
+
+plazmit_pUTI89 (114.230 baz)
+  -0                     28591 bayt   2.0023 bit/baz  sık     0.00 s  aç     0.00 s       12 MB  OK
+  -1                     27715 bayt   1.9410 bit/baz  sık     0.01 s  aç     0.01 s       12 MB  OK
+  -2                     27109 bayt   1.8986 bit/baz  sık     0.02 s  aç     0.01 s       12 MB  OK
+  -3                     26776 bayt   1.8752 bit/baz  sık     0.10 s  aç     0.08 s       77 MB  OK
+  -4                     26739 bayt   1.8726 bit/baz  sık     0.11 s  aç     0.12 s       77 MB  OK
+  -5                     26739 bayt   1.8726 bit/baz  sık     0.13 s  aç     0.12 s       85 MB  OK
+
+maya_chrI (230.218 baz)
+  -0                     57588 bayt   2.0012 bit/baz  sık     0.00 s  aç     0.00 s       12 MB  OK
+  -1                     55313 bayt   1.9221 bit/baz  sık     0.02 s  aç     0.01 s       12 MB  OK
+  -2                     52043 bayt   1.8085 bit/baz  sık     0.03 s  aç     0.03 s       12 MB  OK
+  -3                     51753 bayt   1.7984 bit/baz  sık     0.18 s  aç     0.16 s      143 MB  OK
+  -4                     51677 bayt   1.7958 bit/baz  sık     0.25 s  aç     0.26 s      143 MB  OK
+  -5                     51671 bayt   1.7956 bit/baz  sık     0.26 s  aç     0.25 s      159 MB  OK
+
+portiera (358.242 baz)
+  -0                     89594 bayt   2.0007 bit/baz  sık     0.00 s  aç     0.00 s       12 MB  OK
+  -1                     79179 bayt   1.7682 bit/baz  sık     0.03 s  aç     0.03 s       34 MB  OK
+  -2                     78660 bayt   1.7566 bit/baz  sık     0.04 s  aç     0.05 s       39 MB  OK
+  -3                     77116 bayt   1.7221 bit/baz  sık     0.39 s  aç     0.38 s      143 MB  OK
+  -4                     76971 bayt   1.7189 bit/baz  sık     0.60 s  aç     0.53 s      275 MB  OK
+  -5                     76949 bayt   1.7184 bit/baz  sık     0.76 s  aç     0.69 s      307 MB  OK
+
+h_influenzae (1.890.469 baz)
+  -0                    472651 bayt   2.0001 bit/baz  sık     0.01 s  aç     0.01 s       12 MB  OK
+  -1                    444869 bayt   1.8826 bit/baz  sık     0.10 s  aç     0.11 s       34 MB  OK
+  -2                    435363 bayt   1.8423 bit/baz  sık     0.20 s  aç     0.21 s       51 MB  OK
+  -3                    417295 bayt   1.7659 bit/baz  sık     1.87 s  aç     1.92 s      144 MB  OK
+  -4                    416681 bayt   1.7633 bit/baz  sık     3.22 s  aç     2.79 s      540 MB  OK
+  -5                    416570 bayt   1.7628 bit/baz  sık     3.54 s  aç     3.30 s      604 MB  OK
+
+ecoli (4.638.690 baz)
+  -0                   1159709 bayt   2.0001 bit/baz  sık     0.02 s  aç     0.02 s       12 MB  OK
+  -1                   1121572 bayt   1.9343 bit/baz  sık     0.24 s  aç     0.25 s       35 MB  OK
+  -2                   1095201 bayt   1.8888 bit/baz  sık     0.45 s  aç     0.48 s      101 MB  OK
+  -3                   1052542 bayt   1.8152 bit/baz  sık     4.82 s  aç     4.84 s      145 MB  OK
+  -4                   1051708 bayt   1.8138 bit/baz  sık     6.52 s  aç     7.73 s      542 MB  OK
+  -5                   1051307 bayt   1.8131 bit/baz  sık     9.08 s  aç     8.84 s      606 MB  OK
+
+b_fragilis (5.248.938 baz)
+  -0                   1312271 bayt   2.0001 bit/baz  sık     0.02 s  aç     0.02 s       12 MB  OK
+  -1                   1276972 bayt   1.9463 bit/baz  sık     0.25 s  aç     0.28 s       35 MB  OK
+  -2                   1255049 bayt   1.9128 bit/baz  sık     0.50 s  aç     0.55 s      101 MB  OK
+  -3                   1214310 bayt   1.8508 bit/baz  sık     5.84 s  aç     5.62 s      146 MB  OK
+  -4                   1213177 bayt   1.8490 bit/baz  sık     7.41 s  aç     7.54 s      542 MB  OK
+  -5                   1212462 bayt   1.8479 bit/baz  sık    10.39 s  aç     9.91 s      606 MB  OK
+
+kivi_chr1 (6.999.598 baz)
+  -0                   1749936 bayt   2.0000 bit/baz  sık     0.02 s  aç     0.02 s       12 MB  OK
+  -1                   1568438 bayt   1.7926 bit/baz  sık     0.32 s  aç     0.36 s       36 MB  OK
+  -2                   1398715 bayt   1.5986 bit/baz  sık     0.69 s  aç     0.74 s      102 MB  OK
+  -3                   1381027 bayt   1.5784 bit/baz  sık     8.41 s  aç     8.48 s      147 MB  OK
+  -4                   1378027 bayt   1.5750 bit/baz  sık    11.40 s  aç    10.61 s      543 MB  OK
+  -5                   1372305 bayt   1.5684 bit/baz  sık    17.68 s  aç    18.33 s      607 MB  OK
+
+derlem_BuEb (18.940 baz)
+  -0                      4768 bayt   2.0139 bit/baz  sık     0.00 s  aç     0.00 s       12 MB  OK
+  -1                      4674 bayt   1.9742 bit/baz  sık     0.00 s  aç     0.00 s       12 MB  OK
+  -2                      4672 bayt   1.9734 bit/baz  sık     0.00 s  aç     0.00 s       12 MB  OK
+  -3                      4736 bayt   2.0004 bit/baz  sık     0.02 s  aç     0.02 s       28 MB  OK
+  -4                      4734 bayt   1.9996 bit/baz  sık     0.03 s  aç     0.03 s       28 MB  OK
+  -5                      4734 bayt   1.9996 bit/baz  sık     0.03 s  aç     0.02 s       30 MB  OK
+
+derlem_AgPh (43.970 baz)
+  -0                     11026 bayt   2.0061 bit/baz  sık     0.00 s  aç     0.00 s       12 MB  OK
+  -1                     10753 bayt   1.9564 bit/baz  sık     0.00 s  aç     0.00 s       12 MB  OK
+  -2                     10719 bayt   1.9502 bit/baz  sık     0.01 s  aç     0.01 s       12 MB  OK
+  -3                     10683 bayt   1.9437 bit/baz  sık     0.03 s  aç     0.03 s       44 MB  OK
+  -4                     10684 bayt   1.9439 bit/baz  sık     0.04 s  aç     0.04 s       44 MB  OK
+  -5                     10684 bayt   1.9439 bit/baz  sık     0.04 s  aç     0.04 s       48 MB  OK
+
+derlem_YeMi (73.689 baz)
+  -0                     18456 bayt   2.0037 bit/baz  sık     0.00 s  aç     0.00 s       12 MB  OK
+  -1                     16911 bayt   1.8359 bit/baz  sık     0.01 s  aç     0.01 s       12 MB  OK
+  -2                     16805 bayt   1.8244 bit/baz  sık     0.01 s  aç     0.01 s       12 MB  OK
+  -3                     16598 bayt   1.8020 bit/baz  sık     0.08 s  aç     0.05 s       77 MB  OK
+  -4                     16585 bayt   1.8005 bit/baz  sık     0.08 s  aç     0.08 s       77 MB  OK
+  -5                     16585 bayt   1.8005 bit/baz  sık     0.09 s  aç     0.08 s       85 MB  OK
+
+derlem_AeCa (1.591.049 baz)
+  -0                    397796 bayt   2.0002 bit/baz  sık     0.01 s  aç     0.01 s       12 MB  OK
+  -1                    382200 bayt   1.9218 bit/baz  sık     0.10 s  aç     0.10 s       34 MB  OK
+  -2                    380824 bayt   1.9148 bit/baz  sık     0.17 s  aç     0.19 s       51 MB  OK
+  -3                    366505 bayt   1.8428 bit/baz  sık     1.45 s  aç     1.44 s      144 MB  OK
+  -4                    366156 bayt   1.8411 bit/baz  sık     2.02 s  aç     1.94 s      540 MB  OK
+  -5                    366139 bayt   1.8410 bit/baz  sık     2.79 s  aç     2.42 s      604 MB  OK
+
+derlem_HePy (1.667.825 baz)
+  -0                    416990 bayt   2.0002 bit/baz  sık     0.01 s  aç     0.01 s       12 MB  OK
+  -1                    386210 bayt   1.8525 bit/baz  sık     0.10 s  aç     0.10 s       34 MB  OK
+  -2                    375070 bayt   1.7991 bit/baz  sık     0.17 s  aç     0.19 s       51 MB  OK
+  -3                    357844 bayt   1.7165 bit/baz  sık     1.71 s  aç     1.78 s      144 MB  OK
+  -4                    357156 bayt   1.7132 bit/baz  sık     2.41 s  aç     2.41 s      540 MB  OK
+  -5                    357081 bayt   1.7128 bit/baz  sık     3.10 s  aç     3.37 s      604 MB  OK
+
+derlem_HaHi (3.890.005 baz)
+  -0                    972538 bayt   2.0001 bit/baz  sık     0.01 s  aç     0.02 s       12 MB  OK
+  -1                    915208 bayt   1.8822 bit/baz  sık     0.20 s  aç     0.22 s       35 MB  OK
+  -2                    897733 bayt   1.8462 bit/baz  sık     0.43 s  aç     0.47 s       68 MB  OK
+  -3                    859671 bayt   1.7680 bit/baz  sık     4.41 s  aç     4.53 s      145 MB  OK
+  -4                    858430 bayt   1.7654 bit/baz  sık     5.88 s  aç     5.76 s      541 MB  OK
+  -5                    858121 bayt   1.7648 bit/baz  sık     8.31 s  aç     8.41 s      605 MB  OK
+
+derlem_EsCo (4.641.652 baz)
+  -0                   1160449 bayt   2.0001 bit/baz  sık     0.02 s  aç     0.02 s       12 MB  OK
+  -1                   1121903 bayt   1.9336 bit/baz  sık     0.26 s  aç     0.28 s       35 MB  OK
+  -2                   1095114 bayt   1.8875 bit/baz  sık     0.45 s  aç     0.50 s      101 MB  OK
+  -3                   1052107 bayt   1.8133 bit/baz  sık     4.84 s  aç     5.06 s      146 MB  OK
+  -4                   1051293 bayt   1.8119 bit/baz  sık     6.41 s  aç     6.75 s      541 MB  OK
+  -5                   1050883 bayt   1.8112 bit/baz  sık     9.11 s  aç     8.69 s      606 MB  OK
+
+derlem_PlFa (8.986.712 baz)
+  -0                   2246714 bayt   2.0000 bit/baz  sık     0.03 s  aç     0.03 s       12 MB  OK
+  -1                   2010769 bayt   1.7900 bit/baz  sık     0.40 s  aç     0.45 s       36 MB  OK
+  -2                   1909889 bayt   1.7002 bit/baz  sık     0.88 s  aç     0.93 s      103 MB  OK
+  -3                   1887886 bayt   1.6806 bit/baz  sık    10.77 s  aç    11.14 s      148 MB  OK
+  -4                   1884055 bayt   1.6772 bit/baz  sık    15.15 s  aç    15.32 s      544 MB  OK
+  -5                   1881799 bayt   1.6752 bit/baz  sık    20.75 s  aç    21.43 s      608 MB  OK
+
+derlem_WaMe (9.144.432 baz)
+  -0                   2286144 bayt   2.0000 bit/baz  sık     0.03 s  aç     0.03 s       12 MB  OK
+  -1                   2242140 bayt   1.9615 bit/baz  sık     0.52 s  aç     0.56 s       36 MB  OK
+  -2                   2208434 bayt   1.9320 bit/baz  sık     0.93 s  aç     0.97 s      103 MB  OK
+  -3                   2177118 bayt   1.9047 bit/baz  sık    10.36 s  aç    10.53 s      148 MB  OK
+  -4                   2176573 bayt   1.9042 bit/baz  sık    14.58 s  aç    14.93 s      544 MB  OK
+  -5                   2176064 bayt   1.9037 bit/baz  sık    19.04 s  aç    19.19 s      608 MB  OK
+
+derlem_ScPo (10.652.155 baz)
+  -0                   2663075 bayt   2.0000 bit/baz  sık     0.03 s  aç     0.03 s       12 MB  OK
+  -1                   2586312 bayt   1.9424 bit/baz  sık     0.51 s  aç     0.56 s       36 MB  OK
+  -2                   2517608 bayt   1.8908 bit/baz  sık     1.01 s  aç     1.08 s      103 MB  OK
+  -3                   2494392 bayt   1.8733 bit/baz  sık    12.20 s  aç    12.40 s      148 MB  OK
+  -4                   2493551 bayt   1.8727 bit/baz  sık    15.76 s  aç    16.07 s      544 MB  OK
+  -5                   2493108 bayt   1.8724 bit/baz  sık    24.39 s  aç    24.78 s      608 MB  OK
+
+derlem_EnIn (26.403.087 baz)
+  -0                   6600808 bayt   2.0000 bit/baz  sık     0.09 s  aç     0.07 s       12 MB  OK
+  -1                   6146553 bayt   1.8624 bit/baz  sık     1.29 s  aç     1.62 s       40 MB  OK
+  -2                   5073712 bayt   1.5373 bit/baz  sık     3.05 s  aç     3.24 s      111 MB  OK
+  -3                   4968161 bayt   1.5053 bit/baz  sık    33.44 s  aç    37.78 s      156 MB  OK
+  -4                   4924308 bayt   1.4920 bit/baz  sık    56.61 s  aç    44.71 s      552 MB  OK
+  -5                   4892846 bayt   1.4825 bit/baz  sık    80.65 s  aç    77.80 s      616 MB  OK
+
+derlem_DrMe (32.181.429 baz)
+  -0                   8045394 bayt   2.0000 bit/baz  sık     0.11 s  aç     0.09 s       12 MB  OK
+  -1                   7668981 bayt   1.9064 bit/baz  sık     1.61 s  aç     2.15 s       42 MB  OK
+  -2                   7394173 bayt   1.8381 bit/baz  sık     3.97 s  aç     3.77 s      114 MB  OK
+  -3                   7329155 bayt   1.8220 bit/baz  sık    43.21 s  aç    43.97 s      159 MB  OK
+  -4                   7310117 bayt   1.8172 bit/baz  sık    61.33 s  aç    65.94 s      555 MB  OK
+  -5                   7301713 bayt   1.8151 bit/baz  sık   100.22 s  aç   101.45 s      619 MB  OK
+
+derlem_OrSa (43.262.523 baz)
+  -0                  10815667 bayt   2.0000 bit/baz  sık     0.13 s  aç     0.12 s       13 MB  OK
+  -1                   9834520 bayt   1.8186 bit/baz  sık     2.15 s  aç     2.48 s       44 MB  OK
+  -2                   8263000 bayt   1.5280 bit/baz  sık     5.26 s  aç     5.32 s      119 MB  OK
+  -3                   8146403 bayt   1.5064 bit/baz  sık    55.61 s  aç    57.76 s      164 MB  OK
+  -4                   8076032 bayt   1.4934 bit/baz  sık    84.35 s  aç    81.53 s      560 MB  OK
+  -5                   8035995 bayt   1.4860 bit/baz  sık   135.66 s  aç   123.56 s      624 MB  OK
+
+derlem_DaRe (62.565.020 baz)
+  -0                  15641291 bayt   2.0000 bit/baz  sık     0.22 s  aç     0.17 s       18 MB  OK
+  -1                  13432890 bayt   1.7176 bit/baz  sık     3.03 s  aç     3.38 s       49 MB  OK
+  -2                  10956284 bayt   1.4009 bit/baz  sık     7.72 s  aç     7.97 s      128 MB  OK
+  -3                  10719406 bayt   1.3707 bit/baz  sık    84.58 s  aç    86.75 s      173 MB  OK
+  -4                  10535027 bayt   1.3471 bit/baz  sık   126.79 s  aç   121.04 s      569 MB  OK
+  -5                  10406183 bayt   1.3306 bit/baz  sık   185.63 s  aç   176.53 s      633 MB  OK
+
+derlem_AnCa (142.189.675 baz)
+  -0                  35547455 bayt   2.0000 bit/baz  sık     0.42 s  aç     0.38 s       37 MB  OK
+  -1                  30978516 bayt   1.7429 bit/baz  sık     6.64 s  aç     7.56 s       68 MB  OK
+  -2                  26910806 bayt   1.5141 bit/baz  sık    18.18 s  aç    18.44 s      166 MB  OK
+  -3                  26610557 bayt   1.4972 bit/baz  sık   194.39 s  aç   187.52 s      211 MB  OK
+  -4                  26179526 bayt   1.4729 bit/baz  sık   309.49 s  aç   305.83 s      607 MB  OK
+  -5                  25965003 bayt   1.4609 bit/baz  sık   444.21 s  aç   434.04 s      671 MB  OK
+
+derlem_GaGa (148.532.294 baz)
+  -0                  37133110 bayt   2.0000 bit/baz  sık     0.94 s  aç     0.38 s       38 MB  OK
+  -1                  34770220 bayt   1.8727 bit/baz  sık     7.14 s  aç     7.46 s       69 MB  OK
+  -2                  33436485 bayt   1.8009 bit/baz  sık    16.11 s  aç    16.97 s      169 MB  OK
+  -3                  33205991 bayt   1.7885 bit/baz  sık   191.08 s  aç   194.14 s      214 MB  OK
+  -4                  33095291 bayt   1.7825 bit/baz  sık   304.69 s  aç   322.40 s      610 MB  OK
+  -5                  33035423 bayt   1.7793 bit/baz  sık   501.20 s  aç   495.17 s      674 MB  OK
+
+derlem_HoSa (189.752.667 baz)
+  -0                  47438203 bayt   2.0000 bit/baz  sık     1.31 s  aç     0.62 s       48 MB  OK
+  -1                  41162883 bayt   1.7354 bit/baz  sık     8.93 s  aç    10.19 s       79 MB  OK
+  -2                  37824075 bayt   1.5947 bit/baz  sık    24.92 s  aç    24.33 s      189 MB  OK
+  -3                  37385518 bayt   1.5762 bit/baz  sık   260.22 s  aç   256.68 s      234 MB  OK
+  -4                  37028699 bayt   1.5611 bit/baz  sık   394.41 s  aç   403.57 s      630 MB  OK
+  -5                  36795715 bayt   1.5513 bit/baz  sık   697.57 s  aç   732.74 s      694 MB  OK
+
+insan_chr22 (37.237.030 baz)
+  -0                   9309294 bayt   2.0000 bit/baz  sık     0.25 s  aç     0.10 s       12 MB  OK
+  -1                   7849944 bayt   1.6865 bit/baz  sık     1.71 s  aç     1.92 s       43 MB  OK
+  -2                   7019155 bayt   1.5080 bit/baz  sık     4.37 s  aç     4.45 s      116 MB  OK
+  -3                   6907923 bayt   1.4841 bit/baz  sık    48.62 s  aç    53.14 s      161 MB  OK
+  -4                   6866860 bayt   1.4753 bit/baz  sık    65.12 s  aç    66.23 s      557 MB  OK
+  -5                   6837157 bayt   1.4689 bit/baz  sık   105.58 s  aç   109.78 s      621 MB  OK
+
+chr21 (38.038.571 baz)
+  -0                   9509679 bayt   2.0000 bit/baz  sık     0.27 s  aç     0.10 s       12 MB  OK
+  -1                   8260447 bayt   1.7373 bit/baz  sık     1.79 s  aç     2.14 s       43 MB  OK
+  -2                   7387885 bayt   1.5538 bit/baz  sık     4.66 s  aç     4.78 s      117 MB  OK
+  -3                   7287297 bayt   1.5326 bit/baz  sık    54.38 s  aç    54.62 s      161 MB  OK
+  -4                   7246558 bayt   1.5240 bit/baz  sık    75.82 s  aç    72.75 s      557 MB  OK
+  -5                   7211891 bayt   1.5168 bit/baz  sık   117.29 s  aç   109.32 s      621 MB  OK
+  -3 -M 1G             7269268 bayt   1.5288 bit/baz  sık    53.01 s  aç    56.81 s      926 MB  OK
+  -4 -M 1G             7244452 bayt   1.5236 bit/baz  sık    71.98 s  aç    72.90 s      926 MB  OK
+  -5 -M 1G             7210498 bayt   1.5165 bit/baz  sık   109.56 s  aç   104.26 s      958 MB  OK
+  -3 -M 2G             7268856 bayt   1.5287 bit/baz  sık    53.60 s  aç    53.45 s     1758 MB  OK
+  -4 -M 2G             7243502 bayt   1.5234 bit/baz  sık    68.49 s  aç    69.13 s     1758 MB  OK
+  -5 -M 2G             7209141 bayt   1.5162 bit/baz  sık   103.31 s  aç   104.31 s     1886 MB  OK
+  -3 -M 4G             7268606 bayt   1.5287 bit/baz  sık    57.84 s  aç    57.53 s     3038 MB  OK
+  -4 -M 4G             7242938 bayt   1.5233 bit/baz  sık    75.18 s  aç    75.51 s     3038 MB  OK
+  -5 -M 4G             7208251 bayt   1.5160 bit/baz  sık   109.08 s  aç   107.47 s     3550 MB  OK
+
+mm_chr19 (58.220.004 baz)
+  -0                  14555037 bayt   2.0000 bit/baz  sık     0.40 s  aç     0.16 s       17 MB  OK
+  -1                  12965322 bayt   1.7816 bit/baz  sık     2.72 s  aç     3.08 s       48 MB  OK
+  -2                  12013041 bayt   1.6507 bit/baz  sık     6.77 s  aç     6.96 s      126 MB  OK
+  -3                  11868753 bayt   1.6309 bit/baz  sık    73.48 s  aç    74.07 s      171 MB  OK
+  -4                  11803672 bayt   1.6219 bit/baz  sık   104.25 s  aç   106.01 s      567 MB  OK
+  -5                  11755254 bayt   1.6153 bit/baz  sık   173.83 s  aç   183.27 s      631 MB  OK
+
+chr20 (63.944.257 baz)
+  -0                  15986101 bayt   2.0000 bit/baz  sık     0.43 s  aç     0.17 s       18 MB  OK
+  -1                  13542780 bayt   1.6943 bit/baz  sık     3.03 s  aç     3.15 s       49 MB  OK
+  -2                  12505119 bayt   1.5645 bit/baz  sık     7.36 s  aç     7.84 s      129 MB  OK
+  -3                  12332451 bayt   1.5429 bit/baz  sık    81.13 s  aç    82.48 s      174 MB  OK
+  -4                  12254882 bayt   1.5332 bit/baz  sık   129.47 s  aç   123.66 s      570 MB  OK
+  -5                  12195417 bayt   1.5258 bit/baz  sık   184.01 s  aç   194.47 s      634 MB  OK
+
+sinek_dm6 (142.573.024 baz)
+  -0                  35643292 bayt   2.0000 bit/baz  sık     1.00 s  aç     0.39 s       37 MB  OK
+  -1                  32079263 bayt   1.8000 bit/baz  sık     7.01 s  aç     7.81 s       68 MB  OK
+  -2                  28488939 bayt   1.5986 bit/baz  sık    16.21 s  aç    17.76 s      166 MB  OK
+  -3                  28401118 bayt   1.5936 bit/baz  sık   182.61 s  aç   187.65 s      211 MB  OK
+  -4                  28100854 bayt   1.5768 bit/baz  sık   283.04 s  aç   285.46 s      607 MB  OK
+  -5                  28057632 bayt   1.5744 bit/baz  sık   451.70 s  aç   439.14 s      671 MB  OK
+
+t2t (3.117.292.120 baz)
+  -0                 779323069 bayt   2.0000 bit/baz  sık    11.01 s  aç     9.75 s      746 MB  OK
+  -1                 636067490 bayt   1.6324 bit/baz  sık   144.88 s  aç   159.39 s      777 MB  OK
+  -2                 568136179 bayt   1.4580 bit/baz  sık   382.39 s  aç   416.69 s     1585 MB  OK
+  -3                 557333579 bayt   1.4303 bit/baz  sık  5151.32 s  aç  4931.17 s     3386 MB  OK
+  -4                 552700519 bayt   1.4184 bit/baz  sık  7288.04 s  aç  6814.66 s     3482 MB  OK
+  -5                 548239825 bayt   1.4070 bit/baz  sık 10957.24 s  aç 11708.27 s     3610 MB  OK
+  -6 -M 13700000000  542468480 bayt   1.3922 bit/baz  sık 21451.10 s  aç 20358.28 s    10778 MB  OK
+  -6                 546494519 bayt   1.4025 bit/baz  sık 20217.98 s  aç 20626.22 s     3674 MB  OK
+

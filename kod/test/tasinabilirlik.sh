@@ -3,8 +3,6 @@
 # 1) Her derleyici / bayrak / mimari varyantıyla aynı girdileri sıkıştırır; bütün .vc dosyaları referansla (gcc -O2)
 #    bayt bayt aynı olmalı ve her varyant referans dosyaları doğru açmalı.
 # 2) Sağlamlık: temizleyicili (UBSan+ASan) derlemeyle bulanık test (rastgele FASTA/ikili gidiş-dönüş + bozulmuş .vc).
-# 3) Eski sürüm uyumu: -E -8 (v0.8 modeli) çıktıları arşivdeki v0.8 kaynağının (kod/visionc_v08.c), -8 çıktıları arşivdeki
-#    v0.9 kaynağının (kod/visionc_v09.c) varsayılan çıktılarıyla bayt bayt aynı olmalı; eski açıcılar bu dosyaları açmalı.
 # Kullanım: tasinabilirlik.sh visionc.c girdi_klasoru [is_klasoru]   (girdiler: girdi_uret.py)
 # Gerekli (yoksa o varyant atlanır): gcc, clang, aarch64/s390x/i686/arm-linux-gnueabihf çapraz gcc, qemu-user, python3.
 set -u
@@ -25,25 +23,38 @@ VARYANT=(
 "i686_32bit|i686-linux-gnu-gcc|-O2 -static|qemu-i386"
 "armhf_32bit|arm-linux-gnueabihf-gcc|-O2 -static|qemu-arm"
 )
-# ayar kümeleri: farklı kod yolları ve hız seviyeleri. "varsayilan", "eski_model" ve "seviye0" bütün girdilerde, diğerleri yalnız t5, t6, t8'de.
+# ayar kümeleri: farklı kod yolları ve hız seviyeleri. "varsayilan", "seviye0", "seviye1" ve "seviye2" bütün girdilerde,
+# diğerleri yalnız t5, t6, t8'de. "hizli_ozel*": hızlı çekirdeğin açık ayar alanları (karma tablo, karma dizin, öteki ağaçlar).
+# "ag_acik": varsayılan ayar + düzeltici ağ (başlıkta b5); "ozellik_*": model bileşenleri kapalı (başlıkta açık ayar bloğu).
 # Küçük tablolar (-H/-K/-T 18) qemu altında hız için; "otomatik_tablo" dizi boyuna göre seçimi dener.
+# 0.16'dan beri komut satırının varsayılanı -2; ana modelin kümeleri (eskiden bayraksız) en iyi oran seviyesini (-5) açıkça verir.
+# Seviyeler 0–5 (0.16): eski 4'ün ayarı "eski_seviye4" kümesinde açık ayar bloğuyla sınanır; sınır seviyesi kapalı.
 KUCUK="-H 18 -K 18 -T 18 DNACM_R1B=18"
 AYAR=(
-"varsayilan|$KUCUK"
-"otomatik_tablo|"
-"kucuk_model|$KUCUK DNACM_NN=0 DNACM_MX=1 DNACM_SSE=0"
-"tekrarsiz|$KUCUK DNACM_RM=0"
-"zincir_agac_ir0|$KUCUK -a zincir:TACG -i 0"
-"indelsiz_k2siz|$KUCUK DNACM_INDEL=0 DNACM_REPL=0 DNACM_K2=0 DNACM_PA=3 DNACM_PB=1 DNACM_RMAX=200"
+"varsayilan|$KUCUK -5"
+"otomatik_tablo|-5"
+"kucuk_model|$KUCUK -5 DNACM_NN=0 DNACM_MX=1 DNACM_SSE=0"
+"tekrarsiz|$KUCUK -5 DNACM_RM=0"
+"zincir_agac_ir0|$KUCUK -5 -a zincir:TACG -i 0"
+"indelsiz_k2siz|$KUCUK -5 DNACM_INDEL=0 DNACM_REPL=0 DNACM_K2=0 DNACM_PA=3 DNACM_PB=1 DNACM_RMAX=200"
 "seviye3|-3"
+"seviye4|-4"
 "seviye0|-0"
+"seviye1|-1"
+"seviye2|-2"
+"hizli_ozel1|-2 DNACM_HCM=3,14 DNACM_HHB=16 DNACM_HNP=8 DNACM_HRK=14 DNACM_HIB=18 DNACM_HAGAC=0 DNACM_HVT=20 DNACM_HDW=32 DNACM_HDT=20"
+"hizli_ozel2|-1 DNACM_HCM=2,5,9,16 DNACM_HHB=14 DNACM_HAGAC=1 DNACM_HLIM=7 DNACM_HCL=100 DNACM_HMSH=13"
 "seviye5|-5"
-"seviye9|-9"
-"seviye8|$KUCUK -8"
-"butce|-M 1.2G"
-"eski_model|$KUCUK -E -8"
-"rejim_ozel|$KUCUK DNACM_YER=1 DNACM_OZ=363 DNACM_YR=3,0,5,6,2 DNACM_HAR=4 DNACM_HAR2=2 DNACM_GCR=7 DNACM_HAE=3000,12000,30000 DNACM_HAE2=8000,8000,40000 DNACM_GCE=20000,26000,30000"
-"rejim_alt|$KUCUK DNACM_OZ=148"
+"eski_seviye4|-4 DNACM_RMAX=16 DNACM_K2=0"
+"buyuk_ayar|$KUCUK -5 DNACM_RMAX=128 DNACM_S11=32 DNACM_NN=1"
+"ag_acik|$KUCUK -5 DNACM_NN=1"
+"ozellik_511_ag|$KUCUK -5 DNACM_NN=1 DNACM_OZ=511"
+"ozellik_kodonsuz|$KUCUK -5 DNACM_OZ=1023"
+"ozellik_duzeltmesiz|$KUCUK -5 DNACM_OZ=1535 DNACM_NN=1"
+"ozellik_hepsi_kapali|$KUCUK -5 DNACM_OZ=0 DNACM_YER=1 DNACM_NN=1"
+"butce|-5 -M 1.2G"
+"rejim_ozel|$KUCUK -5 DNACM_YER=1 DNACM_OZ=363 DNACM_YR=3,0,5,6,2 DNACM_HAR=4 DNACM_HAR2=2 DNACM_GCR=7 DNACM_HAE=3000,12000,30000 DNACM_HAE2=8000,8000,40000 DNACM_GCE=20000,26000,30000"
+"rejim_alt|$KUCUK -5 DNACM_OZ=148"
 )
 REF=gcc_O2
 hata=0; ok_v=()
@@ -59,7 +70,7 @@ sikistir_hepsi() {   # $1 = varyant satırı
     IFS='|' read -r an ae <<< "$a"
     for f in "$GD"/*; do
       b=$(basename "$f")
-      [ "$an" != varsayilan ] && [ "$an" != eski_model ] && [ "$an" != seviye0 ] && [[ "$b" != t5* && "$b" != t6* && "$b" != t8* ]] && continue
+      [ "$an" != varsayilan ] && [ "$an" != seviye0 ] && [ "$an" != seviye1 ] && [ "$an" != seviye2 ] && [[ "$b" != t5* && "$b" != t6* && "$b" != t8* ]] && continue
       mkdir -p "$W/out/$ad/$an"
       envs=(); args=()
       for t in $ae; do if [[ $t == DNACM_* ]]; then envs+=("$t"); else args+=("$t"); fi; done
@@ -88,33 +99,6 @@ for v in "${ok_v[@]}"; do
   { [ $fark -gt 0 ] || [ $yanlis -gt 0 ]; } && hata=1
 done
 [ -f "$W/farklar" ] && head -20 "$W/farklar"
-ESKI=${ESKI_KAYNAK:-$BURASI/../visionc_v08.c}
-echo; echo "Eski surum uyumu (-E ciktisi = $(basename "$ESKI") ciktisi):"
-if [ -f "$ESKI" ] && gcc -O2 -o "$W/bin/eski_v08" "$ESKI" 2> "$W/bin/eski_v08.derleme"; then
-  ayni=0; ayri=0; geri=0
-  for f in "$GD"/*; do
-    b=$(basename "$f")
-    if DNACM_R1B=18 "$W/bin/eski_v08" c -q -H 18 -K 18 -T 18 "$f" "$W/out/eski_v08.vc" > /dev/null 2>&1 && cmp -s "$W/out/eski_v08.vc" "$W/out/$REF/eski_model/$b.vc"; then ayni=$((ayni+1)); else ayri=$((ayri+1)); echo "  ESKI FARK: $b"; fi
-    rm -f "$W/out/geri_eski"
-    # v0.8 açıcısı -E dosyasını açabilmeli
-    if "$W/bin/eski_v08" d -q "$W/out/$REF/eski_model/$b.vc" "$W/out/geri_eski" > /dev/null 2>&1 && cmp -s "$W/out/geri_eski" "$f"; then geri=$((geri+1)); fi
-  done
-  echo "  v0.8 ile ayni: $ayni, farkli: $ayri; v0.8'in actigi -E dosyasi: $geri"
-  { [ $ayri -gt 0 ] || [ $geri -ne $((ayni+ayri)) ]; } && hata=1
-else echo "  ESKI KAYNAK DERLENEMEDI ya da yok: $ESKI"; hata=1; fi
-ESKI9=${ESKI9_KAYNAK:-$BURASI/../visionc_v09.c}
-echo "Eski surum uyumu (-8 ciktisi = $(basename "$ESKI9") varsayilan ciktisi):"
-if [ -f "$ESKI9" ] && gcc -O2 -o "$W/bin/eski_v09" "$ESKI9" 2> "$W/bin/eski_v09.derleme"; then
-  ayni=0; ayri=0; geri=0
-  for f in "$GD"/t5* "$GD"/t6* "$GD"/t8*; do
-    b=$(basename "$f")
-    if DNACM_R1B=18 "$W/bin/eski_v09" c -q -H 18 -K 18 -T 18 "$f" "$W/out/eski_v09.vc" > /dev/null 2>&1 && cmp -s "$W/out/eski_v09.vc" "$W/out/$REF/seviye8/$b.vc"; then ayni=$((ayni+1)); else ayri=$((ayri+1)); echo "  ESKI FARK: $b"; fi
-    rm -f "$W/out/geri_eski"
-    if "$W/bin/eski_v09" d -q "$W/out/$REF/seviye8/$b.vc" "$W/out/geri_eski" > /dev/null 2>&1 && cmp -s "$W/out/geri_eski" "$f"; then geri=$((geri+1)); fi
-  done
-  echo "  v0.9 ile ayni: $ayni, farkli: $ayri; v0.9'un actigi -8 dosyasi: $geri"
-  { [ $ayri -gt 0 ] || [ $geri -ne $((ayni+ayri)) ]; } && hata=1
-else echo "  ESKI KAYNAK DERLENEMEDI ya da yok: $ESKI9"; hata=1; fi
 S="$W/bin/gcc_ubsan_asan"; [ -x "$S" ] || S="$W/bin/$REF"
 echo; echo "Saglamlik ($(basename "$S")):"
 if python3 -I "$BURASI/bulanik.py" "$S" 300 7; then :; else hata=1; fi

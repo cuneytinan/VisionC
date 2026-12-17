@@ -1,0 +1,25 @@
+# VisionC 0.16 tasinabilirlik matrisi — 2026-12-17
+# kaynak: kod/visionc.c sha256 4f0a13b85241d753 (yalniz yorumda 010da15e ile farkli; nesne kodu ayni) (seviyeler 0-5, varsayilan -2; -5 buyuk dizide baz basina 4,395 bayt butce)
+# komut: python3 kod/test/girdi_uret.py /tmp/g veri && kod/test/tasinabilirlik.sh kod/visionc.c /tmp/g
+# 108 dosya: 12 girdi x 4 ayar (-5, -0, -1, -2) + 20 ayar kumesi x 3 girdi; ana modelin kumeleri -5'i acikca verir;
+# 0.15'in -4 ayari "eski_seviye4" kumesinde acik ayar blogu ile.
+# Bulanik test (seviyeler 0-5; bayraksiz seceneklerin %85'i -5; 300 gidis-donus, 600 bozuk dosya; tohum 5 ve 11): hata 0.
+
+varyant                      sikistirma=referans    referansi acma        
+gcc_O0                       108 esit, 0 farkli     108 dogru, 0 yanlis   
+gcc_O2                       108 esit, 0 farkli     108 dogru, 0 yanlis   
+gcc_O3_native                108 esit, 0 farkli     108 dogru, 0 yanlis   
+gcc_Os                       108 esit, 0 farkli     108 dogru, 0 yanlis   
+gcc_O3_native_fastmath       108 esit, 0 farkli     108 dogru, 0 yanlis   
+clang_O2                     108 esit, 0 farkli     108 dogru, 0 yanlis   
+clang_O3_native_fastmath     108 esit, 0 farkli     108 dogru, 0 yanlis   
+gcc_ubsan_asan               108 esit, 0 farkli     108 dogru, 0 yanlis   
+arm64                        108 esit, 0 farkli     108 dogru, 0 yanlis   
+s390x_buyuk_endian           108 esit, 0 farkli     108 dogru, 0 yanlis   
+i686_32bit                   108 esit, 0 farkli     108 dogru, 0 yanlis   
+armhf_32bit                  108 esit, 0 farkli     108 dogru, 0 yanlis   
+
+Saglamlik (gcc_ubsan_asan):
+bulanik: 300 gidis-donus, 600 bozuk dosya; hata 0
+
+SONUC: HEPSI TAMAM (12 varyant)

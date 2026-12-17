@@ -61,3 +61,16 @@ Bu araçlar 2026-12-09'da hız/Pareto kıyası için kuruldu.
 | `chm13v2.0.fa` (açılmış) | 3.156.259.703 bayt | | 25 kayıt (chr1–22, X, Y, M), 80 sütun, küçük/büyük harf karışık (yumuşak maske) |
 
 Ölçüm ortamında tutulur, depoya girmez. Sınıfı: **ölçüm** (ayar yapılmaz).
+
+## Ek veriler: seviye tablosu (2026-12-14'te indirildi)
+
+`bash kod/veri_ek_indir.sh` indirir ve özetleri doğrular; seviye kiti (`kit_tablo/`) ACGT akışlarına çevirir
+(DNAcorpus dizileri `derlem_<ad>.seq`). Dış veriler (`kod/veri_indir.sh`, nf-core/test-datasets @ e5a49a97) de bu kitte.
+
+| Dosya | Boy | sha256 | Kaynak |
+|---|---|---|---|
+| `dm6.fa.gz` (sinek, *D. melanogaster*) | 45.153.922 bayt | `2fcace3b24c50300d8ced6ad8fb465ac51cb4820cc20ad6ff801aabd7046aa82` | `https://hgdownload.soe.ucsc.edu/goldenPath/dm6/bigZips/dm6.fa.gz` |
+| `DNACorpus.zip` (Pratas ve Pinho, 2018) | 193.789.886 bayt | `c6e8b5208a70915dcfeddcef76fb7935816eff2545f5706f652d1f4b11dfe23f` | `https://sweet.ua.pt/pratas/datasets/DNACorpus.zip` |
+
+Üretilen akışların baz sayıları ve sha256'ları: `sonuclar/seviye_tablosu_v0152_veri.txt` (seviye kitinin `veri.txt`'i;
+T2T akışı yukarıdaki T2T bölümünde). Sınıfı: **ölçüm** (ayar yapılmaz).

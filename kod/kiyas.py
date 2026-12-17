@@ -2,14 +2,12 @@
 
 Kullanım:
   python3 -I kod/kiyas.py --veri veri --csv sonuclar/kiyas.csv \
-      --setler mito,ecoli,chr21 --araclar dnacm,jarvis3@7,jarvis3@16,xz
+      --setler mito,ecoli,chr21 --araclar visionc,jarvis3@16,jarvis3@36,xz
 Araç yazımı:
-  dnacm                 -> dnacm zincir:TACG ir=1 (varsayılan)
-  dnacm@cift:ATCG@0     -> ağaç ve IR seçimi
   jarvis3@33            -> JARVIS3 -l 33   (--jarvis yolu ya da JARVIS ortam değişkeni gerekir)
   xz                    -> xz -9e (metin üzerinde)
   visionc / visionc@24  -> VisionC varsayılan / -H 24 -K 24 -T 24
-  visionc-5             -> VisionC hız seviyesi -5 (1..9; varsayılan 8)
+  visionc-5             -> VisionC seviye -5 (0..5; varsayılan -2)
   geco3@16              -> GeCo3 -l 16 (--geco klasörü ya da GECO ortam değişkeni)
   naf@22                -> NAF ennaf --level 22 (girdi tek kayıtlı FASTA'ya sarılır; --naf klasörü ya da NAF)
   zstd@19               -> zstd -19 --long=27 (metin üzerinde)
@@ -69,64 +67,6 @@ def kos(cmd, cwd=None, stdin=None, stdout=None):
 
 
 # ---------------- araçlar ----------------
-class Dnacm:
-    aile = 'dnacm'
-
-    def __init__(self, arg, ctx):
-        parts = arg.split('@')[1:] if '@' in arg else []
-        self.agac = parts[0] if len(parts) > 0 else 'zincir:TACG'
-        self.ir = parts[1] if len(parts) > 1 else '1'
-        self.ayar = f"{self.agac} ir={self.ir}"
-        src = os.path.join(KOD, 'dnacm.c')
-        self.surum = 'dnacm.c:' + sha(src, 10)
-        self.bin = os.path.join(ctx['is'], f"dnacm_{sha(src, 10)}")
-        if not os.path.exists(self.bin):
-            subprocess.run(['gcc', '-O2', '-march=native', '-o', self.bin, src, '-lm'], check=True)
-
-    def sikistir(self, girdi, w):
-        out = os.path.join(w, 'c.dcm')
-        t, m = kos([self.bin, 'c', self.agac, self.ir, girdi, out])
-        return out, t, m
-
-    def ac(self, paket, w):
-        back = os.path.join(w, 'geri.seq')
-        t, m = kos([self.bin, 'd', paket, back])
-        return back, t, m
-
-
-class Dnacm2(Dnacm):
-    """dnacm v0.2: v0.1 + çoklu işaretçili, hataya toleranslı tekrar kümeleri."""
-    aile = 'dnacm2'
-
-    def __init__(self, arg, ctx):
-        self.agac = arg.split('@')[1] if '@' in arg else 'cift:ATCG'
-        parts = arg.split('@')[1:]
-        self.agac = parts[0] if len(parts) > 0 else 'cift:ATCG'
-        self.ir = parts[1] if len(parts) > 1 else '1'
-        self.ayar = f"{self.agac} ir={self.ir}"
-        src = os.path.join(KOD, 'dnacm2.c')
-        self.surum = 'dnacm2.c:' + sha(src, 10)
-        self.bin = os.path.join(ctx['is'], f"dnacm2_{sha(src, 10)}")
-        if not os.path.exists(self.bin):
-            subprocess.run(['gcc', '-O2', '-march=native', '-o', self.bin, src, '-lm'], check=True)
-
-
-class Dnacm3(Dnacm2):
-    """dnacm v0.3: v0.2 + SSE + indel toleransı + ikinci ölçek (k=20)."""
-    aile = 'dnacm3'
-
-    def __init__(self, arg, ctx):
-        parts = arg.split('@')[1:]
-        self.agac = parts[0] if len(parts) > 0 else 'cift:ATCG'
-        self.ir = parts[1] if len(parts) > 1 else '1'
-        self.ayar = f"{self.agac} ir={self.ir}"
-        src = os.path.join(KOD, 'dnacm3.c')
-        self.surum = 'dnacm3.c:' + sha(src, 10)
-        self.bin = os.path.join(ctx['is'], f"dnacm3_{sha(src, 10)}")
-        if not os.path.exists(self.bin):
-            subprocess.run(['gcc', '-O2', '-march=native', '-o', self.bin, src, '-lm'], check=True)
-
-
 class VisionC:
     """VisionC (kod/visionc.c). visionc -> varsayılan; visionc@24 -> -H 24 -K 24 -T 24; visionc-5 -> seviye -5.
     Derleme: gcc -O3 -march=native (çıktı derlemeden bağımsız: kodlama yolu tamsayı)."""
@@ -299,7 +239,7 @@ class Bzip2:
         return back, t, m
 
 
-ARACLAR = {'visionc': VisionC, 'geco3': GeCo3, 'naf': Naf, 'zstd': Zstd, 'bzip2': Bzip2, 'dnacm': Dnacm, 'dnacm2': Dnacm2, 'dnacm3': Dnacm3, 'jarvis3': Jarvis3, 'xz': Xz}
+ARACLAR = {'visionc': VisionC, 'geco3': GeCo3, 'naf': Naf, 'zstd': Zstd, 'bzip2': Bzip2, 'jarvis3': Jarvis3, 'xz': Xz}
 
 
 def main():
