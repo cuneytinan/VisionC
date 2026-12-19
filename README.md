@@ -16,6 +16,11 @@ Kayıpsız DNA sıkıştırıcı. Tek C dosyası, bağımlılık yok, kayan nokt
 
 ## Sonuçlar
 
+Bu bölümün amacı araçları yarıştırmak değil, her seviyenin nerede durduğunu göstermek. VisionC'de oran, işlemci süresi,
+bellek ve disk eksenleri birlikte, olabildiğince dengede tutulmaya çalışıldı. Tablolarda her VisionC seviyesi, bu eksenlerde
+ona en yakın noktada duran başka bir aracın ayarıyla yan yana veriliyor. Çoğu yerde bu araç JARVIS3, çünkü ölçtüğümüz araçlar
+arasında en geniş seviye yelpazesine ve en iyi orana sahip olan o.
+
 İnsan kromozomu 21 (38 M baz). Bütün araçlar aynı makinede, aynı koşuda ölçüldü (2 çekirdekli sanal makine, makinede başka
 iş yokken; 15 Aralık 2026). Tabloda VisionC'nin yanında JARVIS3 (cobilab, Aveiro Üniversitesi) duruyor, çünkü ölçtüğümüz
 araçlar arasında oranı en iyi olan o; öteki araçlar tablonun altında. VisionC satırları açılıp özgün diziyle karşılaştırıldı:
@@ -259,6 +264,13 @@ Dosya biçiminin ve modelin tam tanımı: `kod/BICIM.md` ve `kod/visionc.c`.
 | `sonuclar/` | Ham ölçümler (`kiyas.csv`), Pareto sayfası, seviye tablosu, dış test, T2T ölçümü, taşınabilirlik matrisi |
 | `rekor/` | Bütün genom sonucu: VisionC + sinir ağı (ağırlıklar, açıcı kaynağı, sha256; sıkıştırılmış dosya GitHub sürüm ekinde) |
 | `veri/MANIFEST.md` | Veri setlerinin kaynakları ve özetleri (veriler depoda yok) |
+
+## Teşekkür
+
+VisionC sıfırdan yazıldı, ama boşlukta doğmadı. JARVIS2, JARVIS3 ve GeCo3 (cobilab, Aveiro Üniversitesi), cmix ve paq ailesi,
+NAF, zstd ve xz gibi açık kaynak sıkıştırıcıların yayımlanmış yöntemleri ve kodları incelendi. Nerede kazandıkları ve nerede
+darboğaza girdikleri ölçüldü; çıkan dersler VisionC'nin tasarımına yansıdı. Karşılaştırmaların ölçütü olan HumanGenome
+tablosu da cobilab'ın emeği.
 
 ## Lisans
 
