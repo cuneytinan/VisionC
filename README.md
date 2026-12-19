@@ -7,17 +7,18 @@ Kayıpsız DNA sıkıştırıcı. Tek C dosyası, bağımlılık yok, kayan nokt
 - Çekirdek tamamen tamsayıdır: aynı girdi her derleyicide (gcc, clang, -O0…-O3, -ffast-math) ve her işlemcide
   (x86-64, ARM64, büyük-endian s390x, 32 bit x86 ve ARM) **aynı dosyayı** üretir. Bir makinede sıkıştırılan dosya
   başka bir makinede açılır.
-- Altı seviye: `-0` (desen aramadan 2 bit, disk hızında) ile `-5` (en iyi oran) arası. Varsayılan `-2`: JARVIS3'ün hızlı
-  ayarlarını (-l 16, -l 26) oranda, sürede ve bellekte birlikte geçer; bütün insan genomunu 6 dakikada ve 1,5 GiB bellekle
-  1,458 bit/baza indirir. `-5` JARVIS3'ün en iyi sonucuna %0,6 yakın; daha hızlı ve daha az bellekle.
+- Altı seviye: `-0` (desen aramadan 2 bit, disk hızında) ile `-5` (en iyi oran) arası. Varsayılan `-2` bütün insan
+  genomunu 6 dakikada ve 1,5 GiB bellekle 1,458 bit/baza indirir; `-5` 1,392 bit/baza, 10,5 GiB bellekle. Ölçümler ve
+  başka araçlarla karşılaştırma aşağıda.
 - Protein kodlayan diziyi tanır (kodon modeli): okuma çerçevesini ve zinciri izler. Bakteri genomlarında dosya %2,4–3,3
   küçülür; insan DNA'sında etkisizdir.
 - Sürüm: **0.16**.
 
 ## Sonuçlar
 
-İnsan kromozomu 21 (38 M baz), JARVIS3 (DNA sıkıştırmada güncel en iyi araçlardan biri) ile aynı makinede, aynı koşuda
-(2 çekirdekli sanal makine, makinede başka iş yokken; 15 Aralık 2026). VisionC satırları açılıp özgün diziyle karşılaştırıldı:
+İnsan kromozomu 21 (38 M baz). Bütün araçlar aynı makinede, aynı koşuda ölçüldü (2 çekirdekli sanal makine, makinede başka
+iş yokken; 15 Aralık 2026). Tabloda VisionC'nin yanında JARVIS3 (cobilab, Aveiro Üniversitesi) duruyor, çünkü ölçtüğümüz
+araçlar arasında oranı en iyi olan o; öteki araçlar tablonun altında. VisionC satırları açılıp özgün diziyle karşılaştırıldı:
 
 | Araç ve seviye | Bayt | bit/baz | Sıkıştırma | Bellek |
 |---|---|---|---|---|
@@ -36,10 +37,9 @@ Aynı koşuda öteki araçlar (bit/baz, sıkıştırma süresi): GeCo3 -l 8 1,58
 zstd -19 1,7752 (57 s); xz -9e 1,7757 (66 s); bzip2 -9 2,0590 (3,1 s). `-0` ve `-1`'in belleği seviye tablosundan
 (kıyas betiğinin ölçümü bu kadar küçük değerlerde kendi ~89 MB'lık tabanını gösteriyor).
 
-`-2`, JARVIS3'ün -l 16 ve -l 26 seviyelerini oranda, sürede ve bellekte birlikte geçiyor: -l 16'dan %5,0 küçük dosyayı
-yarı sürede, -l 26'dan %0,5 küçük dosyayı yedide bir sürede ve otuz dörtte bir bellekle üretiyor. `-5` JARVIS3'ün en
-iyi seviyesini (-l 36) üçünde birlikte geçiyor: %0,13 küçük dosya, 1,8 kat hızlı, belleğin yedide biriyle. `-4`, -l 33'ten
-%0,23 küçük dosyayı yarı bellekle, yaklaşık aynı sürede veriyor. Açma süresi sıkıştırmayla aynıdır. Süreler koşudan koşuya
+Hızlı uçta `-2`'nin dosyası JARVIS3 -l 16'nınkinden %5,0, -l 26'nınkinden %0,5 küçük; süre ve bellek tabloda. En iyi
+oran ucunda `-5` ile JARVIS3 -l 36 birbirine çok yakın (%0,13 fark); `-4` ile -l 33 arasındaki fark %0,23. Açma süresi
+sıkıştırmayla aynıdır. Süreler koşudan koşuya
 ±%10 oynar. Ham satırlar: `sonuclar/kiyas.csv` (o koşunun seviye adlarıyla: bugünkü `-4` orada `-5`, `-5` orada `-6`;
 Pareto: `sonuclar/pareto.html`).
 
@@ -110,8 +110,8 @@ sonradan kaldırılan bir hafif ayardır):
 
 Aynı kromozomun FASTA dosyası (62.648.412 bayt; 3,2 M N, bazların %39'u küçük harf maskeli) VisionC 0.10.1 -7 ile 11.955.739 bayta iniyor ve bayt bayt geri açılıyor (OK). VisionC süreleri 2 çekirdekli bir makinede yanında başka bir koşu varken ölçüldü (yaklaşık); JARVIS3 -l 36 tek başına koşturuldu (yanında koşu varken bellek sınırına takılıyordu).
 
-Bugünkü `-5`'in karşılığı, hiç görmediği bu veride de JARVIS3'ün en iyi seviyesinden küçük çıktı veriyor (%0,10), belleğin
-yaklaşık yedide biriyle. Fark kromozom 21'dekinden küçük; hızlı uçta (0.10.1'in -1'i ile -l 16) VisionC %1,6 küçük.
+Geliştirmede hiç görülmemiş bu veride bugünkü `-5`'in karşılığı ile JARVIS3 -l 36 arasındaki fark %0,10; hızlı uçta
+(0.10.1'in -1'i ile -l 16) %1,6.
 
 Seviye tablosunda aynı veri (açılıp doğrulandı; dosya boyları makineden bağımsızdır): `-2` 12.013.041 bayt (1,6507 bit/baz;
 JARVIS3 -l 16'dan %4,1 küçük), `-4` 11.755.254 bayt (1,6153; JARVIS3 -l 36'dan %0,08 büyük).
@@ -132,14 +132,14 @@ sürümüyle ve aynı ön işlemeyle koşturuldu ve yayımlanan sonucunu tekrar 
 | **VisionC -5 (0.16'da kendiliğinden; `-M 13700000000` ile aynı dosya)** | **542.468.480** | **1,3922** | **358 dk** | **10,5 GiB** |
 | JARVIS3 (Run56 ayarı; yayımlanan 539.129.963 bayt) | 539.137.262 | 1,3836 | 413 dk | 13,8 GiB |
 
-`-2` genomu JARVIS3'ün süresinin altmış beşte biri kadar sürede ve belleğinin dokuzda biriyle %5,4 büyük dosyaya indiriyor;
-`-4`, %1,7 büyük dosyayı 2,3 kat hızlı ve dörtte bir bellekle veriyor. En yakın oran `-5`'te: JARVIS3 %0,62 küçük dosya
-veriyor; VisionC 55 dakika kısa sürüyor ve %24 az bellek kullanıyor (13,7 GB bütçe düzeninde; diziyi 2 bit/baz tuttuğu için
-bütçenin altında kalıyor). Büyük genomda `-5`'in oranı belleğe bağlı: büyük düzen dosyayı %0,74 küçültüyor
+Bütün genomda en küçük dosyayı JARVIS3 veriyor: VisionC `-5`'ten %0,62, `-4`'ten %1,7, `-2`'den %5,4 küçük. `-5`'in tepe
+belleği 10,5 GiB (13,7 GB bütçe düzeni; dizi bellekte 2 bit/baz tutulduğu için bütçenin altında kalıyor). Süreler yaklaşık
+ve araçlar arası kıyas için uygun değil: makinede tarayıcı ve başka programlar açıktı, JARVIS3 ayrı bir günde ölçüldü; eş
+koşullu bir süre ölçümü planlı. Büyük genomda `-5`'in oranı belleğe bağlı: büyük düzen dosyayı %0,74 küçültüyor
 (küçük düzenle JARVIS3'ten %1,37 büyük); kromozom 21'de 4 GB yalnız %0,05 kazandırıyor. Daha da büyük bir bütçe (`-M 16G`,
 gerçek 13,0 GiB) dosyayı küçültmedi, büyüttü (543.237.623 bayt): belleğin tablolara nasıl dağıldığı toplamından önemli. Fark
-kromozomlara düzgün dağılıyor (0.13 ölçümünde çoğunda %0,4–0,9; chr20, chr22 ve chrY'de VisionC önde;
-`sonuclar/t2t_kit_sonuc.txt`). Süreler yaklaşık: makinede tarayıcı ve başka programlar açıktı, JARVIS3 ayrı bir günde ölçüldü.
+kromozomlara düzgün dağılıyor (0.13 ölçümünde çoğunda %0,4–0,9; chr20, chr22 ve chrY'de VisionC'nin dosyası küçük;
+`sonuclar/t2t_kit_sonuc.txt`).
 
 0.14 bu farkı kapatmak için tekrar adaylarını bulan tohum dizinini büyüttü (13 bazlık tohum, 2^26 kova; dizin genomun %2'si
 yerine %34'ünü görüyor) ve yerini uzun tekrar dizininden (20 bazlık tohum) aldı. Kromozom 1 ve 2 üzerinde kurulan ölçek
@@ -151,7 +151,7 @@ genomun ikinci yarısındaki birikimli etkiyi göstermiyor; tablo ve dizin kural
 bütçe baz başına ~4,4 bayt); 0.15.2 diziyi bellekte 2 bit/baz tutuyor. Bu ikisiyle `-3` genomda %1,4 küçüldü (565.259.538 → 557.333.579 bayt).
 
 Ana modelin o zamanki en hızlı ayarı (0.11–0.12'nin -3'ü; bugün yok) bütün genomun 3,16 GB'lık FASTA dosyasını 27 dakikada
-617.785.699 bayta (1,585 bit/baz) sıkıştırdı ve bayt bayt geri açtı; NAF'ın en yüksek seviyesinden (--level 22) %6,3 küçük ve 1,7 kat hızlı.
+617.785.699 bayta (1,585 bit/baz) sıkıştırdı ve bayt bayt geri açtı; NAF'ın en yüksek seviyesinin (--level 22) dosyasından %6,3 küçük.
 `-0` aynı dosyayı 11 saniyede 804.464.920 bayta (2,065 bit/baz: 779 MB baz + 25 MB ham saklanan maske, N bölgeleri ve
 başlıklar) paketliyor, 13 saniyede bayt bayt geri açıyor.
 
@@ -251,7 +251,7 @@ Dosya biçiminin ve modelin tam tanımı: `kod/BICIM.md` ve `kod/visionc.c`.
 | `kod/visionc.c` | Programın tamamı |
 | `kod/BICIM.md` | Dosya biçimi (VSC7) |
 | `kod/test/` | Taşınabilirlik matrisi, bozuk girdi testi, test girdisi üreteci |
-| `kod/kiyas.py`, `kod/pareto.py`, `kod/jarvis3_kur.sh` | Rakiplerle karşılaştırma, Pareto sayfası, JARVIS3'ü sabit sürümüyle kurma |
+| `kod/kiyas.py`, `kod/pareto.py`, `kod/jarvis3_kur.sh` | Başka araçlarla karşılaştırma, Pareto sayfası, JARVIS3'ü sabit sürümüyle kurma |
 | `kod/veri_indir.sh`, `kod/veri_ek_indir.sh`, `kod/prep.py` | Verileri sabit sürümleriyle indirip hazırlar (ek: sinek genomu, DNAcorpus) |
 | `kod/t2t_profil.py` | T2T kitinin bölge bölge kayıtlarından kromozom başına karşılaştırma |
 | `kit_t2t/` | Bütün insan genomunda JARVIS3 ile aynı bellek bütçesinde karşılaştırma kiti (Windows + WSL2; 0.14 sürümüyle) |
