@@ -1,3 +1,4 @@
 # Satır sonları her platformda aynı kalsın (kaynakların özetleri belgelerde geçiyor; t2t.sh WSL'de çalışır)
 * text=auto eol=lf
 *.bat text eol=crlf
+*.gkw binary

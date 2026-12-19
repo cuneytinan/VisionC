@@ -158,6 +158,12 @@ başlıklar) paketliyor, 13 saniyede bayt bayt geri açıyor.
 Ham ölçümler: `sonuclar/` (`kiyas.csv`, `pareto.html`, `seviye_tablosu_v0152.txt`, `dis_test_mm_chr19.txt`,
 `t2t_ilk_olcum.txt`, `t2t_kit_sonuc.txt`, `seviye0_olcum.txt`, `seviye12_olcum.txt`, `v013_olcum.txt`, `v014_olcum.txt`).
 
+### Bütün genom: VisionC + sinir ağı (`rekor/`)
+
+VisionC'nin modelini taban alan ayrı bir araç, 9,9 milyon parametreli bir karıştırıcı ağla T2T-CHM13'ü **522.075.864 bayta**
+(1,3398 bit/baz, ağırlıklar dahil) sıkıştırdı: JARVIS3'ün tablodaki en iyi sonucundan %2,99, VisionC `-5`'ten %3,8 küçük.
+Açması 8 çekirdekte ~2 gün sürüyor. Ayrıntılar, dosyalar ve doğrulama durumu: `rekor/README.md`.
+
 ## Derleme
 
 ```
@@ -251,6 +257,7 @@ Dosya biçiminin ve modelin tam tanımı: `kod/BICIM.md` ve `kod/visionc.c`.
 | `kit_t2t/` | Bütün insan genomunda JARVIS3 ile aynı bellek bütçesinde karşılaştırma kiti (Windows + WSL2; 0.14 sürümüyle) |
 | `kit_tablo/` | Seviye tablosu kiti (Windows + WSL2): bütün seviyeler, bütün veriler ve bütün insan genomu, bellek ızgarası (`SEVIYE_TABLOSU.bat`); bütün genomda en iyi oran seviyesi (`GENOM_SEVIYE5.bat`) |
 | `sonuclar/` | Ham ölçümler (`kiyas.csv`), Pareto sayfası, seviye tablosu, dış test, T2T ölçümü, taşınabilirlik matrisi |
+| `rekor/` | Bütün genom sonucu: VisionC + sinir ağı (ağırlıklar, açıcı kaynağı, sha256; sıkıştırılmış dosya GitHub sürüm ekinde) |
 | `veri/MANIFEST.md` | Veri setlerinin kaynakları ve özetleri (veriler depoda yok) |
 
 ## Lisans

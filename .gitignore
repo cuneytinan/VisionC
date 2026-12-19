@@ -5,6 +5,8 @@ visionc.exe
 *.vc
 *.vctmp
 __pycache__/
+*.gk2
+*.u8
 
 # Yerel yardımcılar (depoya girmez)
 /baglan.bat
