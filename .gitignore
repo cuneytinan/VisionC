@@ -12,3 +12,6 @@ __pycache__/
 /baglan.bat
 /gonder.bat
 /esitle.bat
+
+# GenomRekor çalışma verisi (depoya girmez)
+/genomrekor/

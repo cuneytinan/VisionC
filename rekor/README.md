@@ -74,6 +74,9 @@ sürerken parçaları sırayla açan makine).
 - Kodlama AMD EPYC 7B12'de (Zen 2, AVX2), açma ayrı bir makinede AMD Ryzen 7 9800X3D'de (Zen 5, AVX-512) yapıldı:
   172.065 saniye (47,8 saat), fark 0, `cmp` bayt bayt aynı. Açılan dizinin (`acilan.u8`, 0–3 baytları) sha256'sı
   `d6642ddbf1cd3d2f5f709cb7dc4451760abe4ce48897d1275b0a9be6d6630ee6`; `prep.py`'nin resmî dosyadan ürettiği `seq.u8` ile aynı.
+  ACGT metnine çevrilmiş hâlinin sha256'sı `a6e4a74516252f28ac61291c9e11eba9e9cd53a576e014b3dfd51e4816333080` (`prep.py`'nin
+  `HS.seq`'i ile aynı). `r1v.gkw`'den kurulan modelin sha256'sı
+  `1059eaad18893a6f9cf9a5e18d048ff16f331805657300c01e87f38c2ca5732c`; kodlamada kullanılan modelle aynı.
   Parçaların ardışık sha256'sı (başlıktan sonraki gövde) kodlayıcıdakiyle aynı:
   `1f0ac4704c8f388b324071b26e8b55db80e67764190d7cb2b387bb14021affc7`.
 - Planlanan: yayımlanan dosyalardan, orijinal genomun bulunmadığı başka bir makinede bağımsız açma.
