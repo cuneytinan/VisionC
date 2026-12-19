@@ -1,11 +1,18 @@
 # Bütün insan genomu: 522.075.864 bayt
 
+> **English summary.** The 3,117,292,070 bases of T2T-CHM13 v2.0 were compressed losslessly and without a reference to
+> **522,075,864 bytes (1.3398 bits/base)**: `bayrak.gk2` (515,007,707 bytes, attached to the GitHub release) plus the network
+> weights `r1v.gkw` (7,068,157 bytes, in this folder). The best entry in the HumanGenome table (cobilab) is JARVIS3 with
+> 538,155,679 bytes. A 9.9M-parameter transformer mixes the predictions of a multi-stream copy of VisionC. Decompression is
+> CPU-only and deterministic; it was verified on a separate machine (AMD Ryzen 7 9800X3D, 8 threads, 47.8 h): 0 differences,
+> identical SHA-256. The build and verification commands below are plain shell.
+
 T2T-CHM13 v2.0'ın 3.117.292.070 bazı, referans kullanılmadan ve kayıpsız olarak **522.075.864 bayta (1,3398 bit/baz)**
 sıkıştırıldı. HumanGenome tablosunda (cobilab) en iyi sonuç JARVIS3'ün 538.155.679 baytı (1,3811); bu dosya ondan
 16.079.815 bayt (%2,99) küçük.
 
-**Durum (19 Aralık 2026):** dosya yazıldı. Açma doğrulaması ayrı bir makinede sürüyor: genomun %80'i açıldı, fark 0.
-Tamamlanınca sonuç buraya yazılacak.
+**Durum (19 Aralık 2026):** açma doğrulandı. Ayrı bir makinede (AMD Ryzen 7 9800X3D, 8 iş parçacığı, yalnız CPU)
+3.117.292.070 baz 47,8 saatte (ortalama 18.117 baz/s) açıldı; özgün diziyle fark 0, sha256'lar aynı.
 
 ## Sayılan dosyalar
 
@@ -37,7 +44,7 @@ veriyor (tablodaki satırı 539.129.963).
 ## Hız ve bellek
 
 - **Kodlama:** 64 çekirdekli AMD EPYC 7B12, 64 işçi, ~13,5 saat (önce VisionC'nin tahmin dökümü üretilir).
-- **Açma:** 8 çekirdekli Ryzen 7 9800X3D, ~18.600 baz/s, ~2 gün; ~18 GB RAM.
+- **Açma:** 8 çekirdekli Ryzen 7 9800X3D, ortalama 18.117 baz/s, 47,8 saat; ~18 GB RAM.
 
 Karşılaştırma için VisionC `-5` tek başına aynı genomu tek çekirdekte 358 dakikada, 10,5 GiB bellekle sıkıştırıyor.
 
@@ -64,8 +71,10 @@ sürerken parçaları sırayla açan makine).
 
 ## Doğrulama
 
-- Kodlama sürerken parçalar ayrı bir makinede, kodlayıcıdan farklı bir işlemci neslinde (Zen 2 / AVX2 → Zen 5 / AVX-512)
-  canlı VisionC ile açılıyor; şimdiye kadar fark 0. Parçaların ardışık sha256'sı (başlıktan sonraki gövde):
+- Kodlama AMD EPYC 7B12'de (Zen 2, AVX2), açma ayrı bir makinede AMD Ryzen 7 9800X3D'de (Zen 5, AVX-512) yapıldı:
+  172.065 saniye (47,8 saat), fark 0, `cmp` bayt bayt aynı. Açılan dizinin (`acilan.u8`, 0–3 baytları) sha256'sı
+  `d6642ddbf1cd3d2f5f709cb7dc4451760abe4ce48897d1275b0a9be6d6630ee6`; `prep.py`'nin resmî dosyadan ürettiği `seq.u8` ile aynı.
+  Parçaların ardışık sha256'sı (başlıktan sonraki gövde) kodlayıcıdakiyle aynı:
   `1f0ac4704c8f388b324071b26e8b55db80e67764190d7cb2b387bb14021affc7`.
 - Planlanan: yayımlanan dosyalardan, orijinal genomun bulunmadığı başka bir makinede bağımsız açma.
 

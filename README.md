@@ -167,7 +167,7 @@ Ham ölçümler: `sonuclar/` (`kiyas.csv`, `pareto.html`, `seviye_tablosu_v0152.
 
 VisionC'nin modelini taban alan ayrı bir araç, 9,9 milyon parametreli bir karıştırıcı ağla T2T-CHM13'ü **522.075.864 bayta**
 (1,3398 bit/baz, ağırlıklar dahil) sıkıştırdı: JARVIS3'ün tablodaki en iyi sonucundan %2,99, VisionC `-5`'ten %3,8 küçük.
-Açması 8 çekirdekte ~2 gün sürüyor. Ayrıntılar, dosyalar ve doğrulama durumu: `rekor/README.md`.
+Açma ayrı bir makinede doğrulandı (fark 0; 8 çekirdekte 47,8 saat). Ayrıntılar ve dosyalar: `rekor/README.md`.
 
 ## Derleme
 
