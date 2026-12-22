@@ -55,6 +55,23 @@ AYAR=(
 "butce|-5 -M 1.2G"
 "rejim_ozel|$KUCUK -5 DNACM_YER=1 DNACM_OZ=363 DNACM_YR=3,0,5,6,2 DNACM_HAR=4 DNACM_HAR2=2 DNACM_GCR=7 DNACM_HAE=3000,12000,30000 DNACM_HAE2=8000,8000,40000 DNACM_GCE=20000,26000,30000"
 "rejim_alt|$KUCUK -5 DNACM_OZ=148"
+"dg_kapali|$KUCUK -5 DNACM_DGVT=0"
+"dg_esik20|$KUCUK -5 DNACM_DGVT=20"
+"dg_ozel|$KUCUK -5 DNACM_DGVT=18 DNACM_DGNT=4 DNACM_DGM0=22 DNACM_DGGAMQ=30000 DNACM_DGLMAXQ=-131072 DNACM_K2=16"
+"dg_kisa_tohum|-5 DNACM_RK=10 DNACM_R1B=20 DNACM_S11=32 DNACM_DGVT=21 -H 18 -K 18 -T 18"
+"dg_seviye3_esik16|-3 DNACM_DGVT=16"
+"sp_oto|$KUCUK -5 DNACM_DGVT=18"
+"sp_bitisik|$KUCUK -5 DNACM_DGVT=18 DNACM_SP=0"
+"sp_genel|$KUCUK -5 DNACM_DGVT=20 DNACM_SP=1111011001101111"
+"sp_kodon_seviye3|-3 DNACM_DGVT=16 DNACM_SP=11011011011011011"
+"sp_w11_dogrudan|-5 DNACM_DGVT=17 DNACM_SP=111010010100110111 DNACM_R1B=22 -H 18 -K 18 -T 18"
+"sp_w14_karma|$KUCUK -5 DNACM_DGVT=19 DNACM_SP=111110010110101011011"
+"sp_w9_dogrudan_k2siz|$KUCUK -5 DNACM_DGVT=14 DNACM_SP=111110011101 DNACM_K2=0 DNACM_S11=32"
+"sp_w8_aciklik32|$KUCUK -5 DNACM_DGVT=12 DNACM_SP=10100000100000000000000101100101"
+"hsp_genel|-2 DNACM_HSP=1110100110010101111"
+"hsp_kodon|-2 DNACM_HSP=11011011011011011"
+"hsp_ozel_karma|-2 DNACM_HCM=3,14 DNACM_HHB=16 DNACM_HNP=8 DNACM_HRK=14 DNACM_HIB=18 DNACM_HAGAC=0 DNACM_HVT=20 DNACM_HDW=32 DNACM_HDT=20 DNACM_HSP=1101110110111101100001"
+"hsp_w8_aciklik32|-2 DNACM_HRK=8 DNACM_HSP=10100010000001000100010001000001"
 )
 REF=gcc_O2
 hata=0; ok_v=()
@@ -81,7 +98,7 @@ sikistir_hepsi() {   # $1 = varyant satırı
   done
 }
 i=0
-for v in "${ok_v[@]}"; do sikistir_hepsi "$v" & i=$((i+1)); if [ $((i % 2)) -eq 0 ]; then wait; fi; done; wait
+for v in "${ok_v[@]}"; do sikistir_hepsi "$v" & i=$((i+1)); if [ $((i % ${VC_PARALEL:-2})) -eq 0 ]; then wait; fi; done; wait
 [ -f "$W/hatalar" ] && { cat "$W/hatalar"; hata=1; }
 echo
 printf "%-28s %-22s %-22s\n" varyant "sikistirma=referans" "referansi acma"

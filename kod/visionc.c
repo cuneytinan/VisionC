@@ -40,7 +40,7 @@
 #include <sys/mman.h>
 #endif
 
-#define SURUM "0.16"
+#define SURUM "0.17"
 
 /* -DZAMAN ile derlenirse bölüm bölüm işlemci döngüsü ölçümü (yalnız x86; normal derlemede kod üretmez) */
 #ifdef ZAMAN
@@ -168,6 +168,33 @@ static int MTB = 22;     /* eşleşme modeli tablosu: 2^MTB konum */
 static int K2S = 1;      /* k=20 dizinine her K2S konumda bir yaz (1 = hepsi) */
 #define ML 20            /* eşleşme modeli için en kısa birebir eşleşme */
 static int RK = 12, S11 = 16, R1B = 22;   /* tekrar tohumu k, yuva sayısı, karma dizin biti (2k <= R1B ise doğrudan) */
+/* Aralıklı tohum (biçim 7): kısa tohum dizininin anahtarı, son SPW bazlık pencereden maskeyle seçilen RK bazdır. SPM'nin d. biti 1 ise
+ * şimdiki baza uzaklığı d olan baz anahtara girer (bit 0 ve bit SPW-1 hep 1; 1 sayısı = RK). SPW = 0: son RK bitişik baz (biçim 6'daki gibi).
+ * Anahtar genişliği ve dizin boyu aynıdır; aralıklı tohumda isabetler ardışık konumlarda bağımsızlaşır, bozulmuş kopyalar daha erken bulunur. */
+static int SPW = 0; static uint32_t SPM = 0;
+static int SPN = 0; static uint64_t SPMR = 0;       /* türetilen: parça sayısı; maske paketli dizi düzeninde (en eski baz düşük bitlerde, 2 bit/baz) */
+static uint8_t SPS[16], SPL[16], SPO[16];           /* parçalar (h düzeni: en yeni baz düşük bitlerde): kaynak kaydırma, bit uzunluğu, hedef kaydırma */
+static inline uint64_t sp_topla(uint64_t x) {
+    uint64_t r = 0;
+    for (int k = 0; k < SPN; k++) r |= ((x >> SPS[k]) & (((uint64_t)1 << SPL[k]) - 1)) << SPO[k];
+    return r;
+}
+static int sp_gecerli(void) {
+    if (!SPW) return SPM == 0;
+    if (SPW < 8 || SPW > 32 || !(SPM & 1) || !(SPM >> (SPW - 1) & 1) || (SPW < 32 && SPM >> SPW)) return 0;
+    int c = 0; for (int d = 0; d < SPW; d++) c += (int)(SPM >> d & 1);
+    return c == RK;
+}
+static void sp_kur(void) {                          /* SPW, SPM geçerli olmalı (sp_gecerli) */
+    int ag = 0;
+    SPN = 0; SPMR = 0;
+    for (int d = 0; d < SPW; ) {
+        if (!(SPM >> d & 1)) { d++; continue; }
+        const int b = d; while (d < SPW && (SPM >> d & 1)) d++;
+        SPS[SPN] = (uint8_t)(2 * b); SPL[SPN] = (uint8_t)(2 * (d - b)); SPO[SPN] = (uint8_t)(2 * ag); SPN++; ag += d - b;
+    }
+    for (int d = 0; d < SPW; d++) if (SPM >> d & 1) SPMR |= (uint64_t)3 << (2 * (SPW - 1 - d));
+}
 #define S20 4
 #define NYE 5            /* yerel bileşim modelleri (v0.9) */
 #define NIN0 (NM + 5)    /* modeller + ileri eşleşme + ters eşleşme + sabit + ileri küme + ters küme */
@@ -422,7 +449,7 @@ static inline void kq(Kume *K, int r) {             /* isabet oranı q ve log2 q
 }
 
 static void init(int rm) {
-    tablo_init();
+    tablo_init(); sp_kur();
     for (int m = 0; m < NM; m++) {
         int k = ORD[m];
         direct[m] = (2 * k <= HBH);
@@ -597,23 +624,53 @@ static void kod_bitir(void) {
 }
 static void ac_bas(void) { x1 = 0; x2 = 0xffffffffu; xx = 0; for (int i = 0; i < 4; i++) xx = (xx << 8) | (uint32_t)gir_bayt(); }
 
+static inline int pop32(uint32_t v);
+static inline uint32_t esit32(uint64_t a, uint64_t b);
+static inline uint64_t cevir_grup(uint64_t v);
 static inline int has_pos(const Kume *K, int64_t pos) {   /* dallanmasız tarama (SIMD'ye uygun) */
     int f = 0;
     for (int r = 0; r < K->n; r++) f |= K->pos[r] == pos;
     return f;
 }
-/* yeni işaretçi: yer varsa ekle; doluysa (REPL) ağırlığı WINIT'ten küçük en zayıfın yerine koy */
-static inline void ekle(Kume *K, int64_t pos, int fwd, const uint64_t *seq) {
+/* Doğrulamalı aday (0.17; DGVT > 0). Tohum eşleşmesi bulunan aday, kümeye girmeden önce son 32 bazdaki hizalamasıyla
+ * sınanır: m = aday kopya ile şimdiki konumun son 32 bazında eşleşen baz sayısı (tohumun ks bazı dahil). m < 0: sınanamadı
+ * (dizinin ilk 31 bazı ya da çok yakın ters kopya): eski kural. m < DGVT: aday alınmaz. Alınan adayın isabet sayacı tohum
+ * dışındaki bazlardan başlar (nh = (m - ks) DGNT / 4, nt = (32 - ks) DGNT / 4); ilk ağırlığının log2'si m > DGM0 ise
+ * LWINIT + (m - DGM0) DGGAM (Q16; en çok DGLMAX). Küme doluyken aday, ağırlığı adayın ilk ağırlığından küçük en zayıf
+ * işaretçinin yerine geçer. Ölçüm (0.16'nın -5'ine göre): chr21 -%0,50 ve %21 hızlı, fare chr19 -%0,43, 139 M baz insan -%0,85. */
+static int DGVT = 0, DGNT = 2, DGM0 = 20;
+static int32_t DGGAM = 19660, DGLMAX = -65536;
+static uint64_t dg_c, dg_t; static int dg_v;      /* konum başına: son 32 baz (düz ve grup sırası çevrilmiş), geçerli mi */
+static inline void dg_hazirla(int64_t i) {
+    dg_v = DGVT && i >= 31;
+    dg_c = dg_v ? pakk(i - 31, 32) : 0; dg_t = dg_v ? cevir_grup(dg_c) : 0;
+}
+static inline int dg_ileri(int64_t e) {            /* aday kopyanın son bazı e: [e-31..e] <-> [i-31..i] */
+    return (dg_v && e >= 31) ? pop32(esit32(dg_c, pakk(e - 31, 32))) : -1;
+}
+static inline int dg_ters(int64_t b, int64_t i) {  /* b = önceki k-mer'in başı: [b..b+31]'in tümleyeni <-> [i..i-31] */
+    return (dg_v && b + 31 <= i) ? pop32(esit32(dg_t, ~pakk(b, 32))) : -1;
+}
+/* yeni işaretçi: yer varsa ekle; doluysa (REPL) ağırlığı adayın ilk ağırlığından (eski kuralda WINIT) küçük en zayıfın yerine koy */
+static inline void ekle(Kume *K, int64_t pos, int fwd, const uint64_t *seq, int m, int ks) {
     if (has_pos(K, pos)) return;
+    int32_t l0 = LWINIT; int nh0 = 0, nt0 = 0;
+    if (DGVT && m >= 0) {
+        if (m < DGVT) return;
+        nt0 = (32 - ks) * DGNT / 4; nh0 = (m - ks) * DGNT / 4;
+        if (m > DGM0) { const int64_t v = (int64_t)LWINIT + (int64_t)(m - DGM0) * DGGAM; l0 = v > DGLMAX ? DGLMAX : (int32_t)v; }
+    }
     int r = K->n;
     if (r >= RMAX) {
         if (!REPL) return;
         int b = 0; for (int t = 1; t < K->n; t++) if (K->l[t] < K->l[b]) b = t;
-        if (K->l[b] >= LWINIT) return;
+        if (K->l[b] >= l0) return;
         r = b;
     } else K->n++;
-    K->pos[r] = pos; K->l[r] = LWINIT; K->y[r] = 0; K->nh[r] = K->nt[r] = 0;
-    K->lqh[r] = LQH0; K->lqm[r] = LQM0; K->q[r] = Q0; K->a3[r] = A30; K->b3[r] = B30; K->vok[r] = 0;
+    K->pos[r] = pos; K->l[r] = l0; K->y[r] = 0; K->nh[r] = (uint16_t)nh0; K->nt[r] = (uint16_t)nt0;
+    if (nt0) kq(K, r);
+    else { K->lqh[r] = LQH0; K->lqm[r] = LQM0; K->q[r] = Q0; K->a3[r] = A30; K->b3[r] = B30; }
+    K->vok[r] = 0;
     K->s[r] = (uint8_t)(fwd ? DZ(seq, pos) : 3 - DZ(seq, pos));
 }
 
@@ -977,8 +1034,8 @@ static void run(int mode, uint64_t *seq, uint64_t n, int ir, int rm) {
             if (ir && i >= (uint64_t)k) { irh[m] = kova_karma(m, rc >> (64 - 2 * k)); ONAL(kova_adres(m, irh[m])); }
         }
         if (rm) {
-            if (i + 1 >= (uint64_t)RK) {
-                uint64_t km = h & (((uint64_t)1 << (2 * RK)) - 1), rkm = rc >> (64 - 2 * RK);
+            if (i + 1 >= (uint64_t)(SPW ? SPW : RK)) {
+                uint64_t km = SPW ? sp_topla(h) : h & (((uint64_t)1 << (2 * RK)) - 1), rkm = SPW ? sp_topla(rc >> (64 - 2 * SPW)) : rc >> (64 - 2 * RK);
                 int dir1 = 2 * RK <= R1B;
                 ONAL(R11 + (dir1 ? km : hsh(km, 55) >> (64 - R1B)) * S11);
                 ONAL(R11 + (dir1 ? rkm : hsh(rkm, 55) >> (64 - R1B)) * S11);
@@ -996,6 +1053,7 @@ static void run(int mode, uint64_t *seq, uint64_t n, int ir, int rm) {
             set_upd(&KF, 1, seq, sym, (int64_t)i, son8, tson8);
             set_upd(&KR, 0, seq, sym, (int64_t)i, son8, tson8);
             ZBAS();
+            dg_hazirla((int64_t)i);
             /* adaylar: önce ucuz "zaten kümede mi" (L1, dallanmasız), sonra paketli k-mer karşılaştırması (tek sözcük).
              * Eski bayt bayt doğrulamayla aynı sonuç; sıra değişikliği yan etkisiz. */
             if (K2 && i + 1 >= (uint64_t)K2) {           /* ikinci ölçek: k=20 tohumlar (doğrulanmış) */
@@ -1007,35 +1065,37 @@ static void run(int mode, uint64_t *seq, uint64_t n, int ir, int rm) {
                 for (int st = 0; st < S20 && (REPL || NR < RMAX); st++) {
                     uint32_t c = sl[st]; if (!c) break;
                     int64_t e = (int64_t)c - 1, pos = e - K2;
-                    if (pos >= 0 && !has_pos(&KR, pos) && pakk(e - K2 + 1, K2) == ters) ekle(&KR, pos, 0, seq);
+                    if (pos >= 0 && !has_pos(&KR, pos) && pakk(e - K2 + 1, K2) == ters) ekle(&KR, pos, 0, seq, dg_ters(e - K2 + 1, (int64_t)i), K2);
                 }
                 sl = R20 + b2 * S20;
                 for (int st = 0; st < S20 && (REPL || NF < RMAX); st++) {
                     uint32_t c = sl[st]; if (!c) break;
                     int64_t e = (int64_t)c - 1, pos = e + 1;
-                    if (!has_pos(&KF, pos) && pakk(e - K2 + 1, K2) == ileri) ekle(&KF, pos, 1, seq);
+                    if (!has_pos(&KF, pos) && pakk(e - K2 + 1, K2) == ileri) ekle(&KF, pos, 1, seq, dg_ileri(e), K2);
                 }
                 if (K2S <= 1 || i % (uint64_t)K2S == 0) { memmove(sl + 1, sl, (S20 - 1) * sizeof *sl); sl[0] = (uint32_t)(i + 1); }
             }
-            if (i + 1 >= (uint64_t)RK) {
+            if (i + 1 >= (uint64_t)(SPW ? SPW : RK)) {       /* kısa tohum: son RK baz, ya da son SPW bazdan maskeyle seçilen RK baz */
+                const int W = SPW ? SPW : RK;
                 uint64_t mk = ((uint64_t)1 << (2 * RK)) - 1;
-                uint64_t km = h & mk;
-                uint64_t rkm = rc >> (64 - 2 * RK);
+                uint64_t km = SPW ? sp_topla(h) : h & mk;
+                uint64_t rkm = SPW ? sp_topla(rc >> (64 - 2 * W)) : rc >> (64 - 2 * RK);    /* ters-tümleyen pencerenin anahtarı (aynı maske) */
                 int dir1 = 2 * RK <= R1B;
                 uint64_t ik = dir1 ? km : hsh(km, 55) >> (64 - R1B), ir2 = dir1 ? rkm : hsh(rkm, 55) >> (64 - R1B);
-                uint64_t ileri = rkm ^ mk, ters = ~h & mk;
+                const uint64_t mW = W >= 32 ? ~(uint64_t)0 : ((uint64_t)1 << (2 * W)) - 1, vm = SPW ? SPMR : mW;   /* karma dizinde doğrulama: maskeli */
+                uint64_t ileri = (rc >> (64 - 2 * W)) ^ mW, ters = ~h & mW;       /* son W baz ileri sırada / tümleyen ters sırada */
                 uint32_t *sl = R11 + ir2 * S11;
                 for (int st = 0; st < S11 && (REPL || NR < RMAX); st++) {    /* ters: önceki kopyanın başından geriye */
                     uint32_t c = sl[st]; if (!c) break;
-                    int64_t e = (int64_t)c - 1, pos = e - RK;
+                    int64_t e = (int64_t)c - 1, pos = e - W;
                     if (pos < 0) continue;
-                    if (!has_pos(&KR, pos) && (dir1 || pakk(e - RK + 1, RK) == ters)) ekle(&KR, pos, 0, seq);
+                    if (!has_pos(&KR, pos) && (dir1 || ((pakk(e - W + 1, W) ^ ters) & vm) == 0)) ekle(&KR, pos, 0, seq, dg_ters(e - W + 1, (int64_t)i), RK);
                 }
                 sl = R11 + ik * S11;
                 for (int st = 0; st < S11 && (REPL || NF < RMAX); st++) {    /* ileri: önceki kopyanın devamı */
                     uint32_t c = sl[st]; if (!c) break;
                     int64_t e = (int64_t)c - 1, pos = e + 1;
-                    if (!has_pos(&KF, pos) && (dir1 || pakk(e - RK + 1, RK) == ileri)) ekle(&KF, pos, 1, seq);
+                    if (!has_pos(&KF, pos) && (dir1 || ((pakk(e - W + 1, W) ^ ileri) & vm) == 0)) ekle(&KF, pos, 1, seq, dg_ileri(e), RK);
                 }
                 memmove(sl + 1, sl, (S11 - 1) * sizeof *sl); sl[0] = (uint32_t)(i + 1);
             }
@@ -1214,6 +1274,31 @@ static void hk_hazir(int kimlik, uint64_t n) {
         HK_NP = 6; HK_VT = 24; HK_XCM = 1; HK_MSH = 16;
     }
 }
+/* Hızlı çekirdekte aralıklı tohum (biçim 4, kimlik 3 ve 4): ana modeldeki gibi (bkz. SPW, SPM): dizinin anahtarı son HSPW bazlık
+ * pencereden maskeyle seçilen HK_RK baz. Dizin tek yuvalı olduğundan kazanç ana modeldekinden büyük (ölçüm, -2, 0.16'ya göre:
+ * insan/fare/kivi 5-8 M bazda -%0,33…-%0,85, chr21 -%0,71, 139 M baz insan -%0,73; bakteride kodon deseniyle -%0,20…-%0,34). */
+static int HSPW = 0; static uint32_t HSPM = 0;
+static int HSPN = 0; static uint8_t HSPS[16], HSPL[16], HSPO[16];
+static inline uint64_t hsp_topla(uint64_t x) {
+    uint64_t r = 0;
+    for (int k = 0; k < HSPN; k++) r |= ((x >> HSPS[k]) & (((uint64_t)1 << HSPL[k]) - 1)) << HSPO[k];
+    return r;
+}
+static int hsp_gecerli(void) {
+    if (!HSPW) return HSPM == 0;
+    if (!HK_NP || HK_RK > 31 || HSPW < 8 || HSPW > 32 || !(HSPM & 1) || !(HSPM >> (HSPW - 1) & 1) || (HSPW < 32 && HSPM >> HSPW)) return 0;
+    int c = 0; for (int d = 0; d < HSPW; d++) c += (int)(HSPM >> d & 1);
+    return c == HK_RK;
+}
+static void hsp_kur(void) {                      /* HSPW, HSPM geçerli olmalı */
+    int ag = 0;
+    HSPN = 0;
+    for (int d = 0; d < HSPW; ) {
+        if (!(HSPM >> d & 1)) { d++; continue; }
+        const int b = d; while (d < HSPW && (HSPM >> d & 1)) d++;
+        HSPS[HSPN] = (uint8_t)(2 * b); HSPL[HSPN] = (uint8_t)(2 * (d - b)); HSPO[HSPN] = (uint8_t)(2 * ag); HSPN++; ag += d - b;
+    }
+}
 static int hk_gecerli(uint64_t n) {              /* hem sıkıştırırken hem açarken aynı denetim (bellek ayırmadan önce) */
     int lg = 0; while (lg < 40 && ((uint64_t)1 << lg) < n) lg++;
     const int tavan = lg + 3 < 16 ? 16 : lg + 3 > 30 ? 30 : lg + 3;   /* karma tablo ve dizin, dizi boyunun 8 katından büyük olamaz */
@@ -1223,7 +1308,7 @@ static int hk_gecerli(uint64_t n) {              /* hem sıkıştırırken hem a
     if (2 * HK_RK < HK_IB) return 0;
     return HK_VT >= 1 && HK_VT <= 32 && HK_DW >= 1 && HK_DW <= 32 && HK_DT >= 0 && HK_DT <= HK_DW && HK_RC >= 0 && HK_RC <= 1 &&
            HK_XCM >= 0 && HK_XCM <= 1 && HK_AGAC >= 0 && HK_AGAC <= 2 && HK_LIM >= 1 && HK_LIM <= 15 && HK_CL >= 0 && HK_CL <= 2047 &&
-           HK_MSH >= 8 && HK_MSH <= 24 && HK_SMR >= 1 && HK_SMR <= 12;
+           HK_MSH >= 8 && HK_MSH <= 24 && HK_SMR >= 1 && HK_SMR <= 12 && hsp_gecerli();
 }
 static int hk_ortam(void) {                      /* DNACM_H* değişkenleri; biri bile verilmişse 1 (ayarlar başlığa açık yazılır) */
     static const char *ad[14] = {"DNACM_HHB", "DNACM_HNP", "DNACM_HRK", "DNACM_HIB", "DNACM_HVT", "DNACM_HDW", "DNACM_HDT", "DNACM_HRC",
@@ -1259,23 +1344,32 @@ static void hk_ad(char *b, size_t bn) {          /* bilgi satırı için ayar ö
     for (int m = 0; m < HK_NCM && k < (int)bn; m++) k += snprintf(b + k, bn - (size_t)k, "%s%d", m ? "," : "", HK_ORD[m]);
     if (HK_NP && k < (int)bn) snprintf(b + k, bn - (size_t)k, " isaretci=%d k=%d dizin=%d duzeltme=%d", HK_NP, HK_RK, HK_IB, HK_XCM);
 }
-static void hk_baslik_yaz(Tampon *h, int kimlik) {
-    tb_bayt(h, kimlik);
-    if (kimlik) return;
-    tb_bayt(h, HK_NCM); for (int m = 0; m < HK_NCM; m++) tb_bayt(h, HK_ORD[m]);
-    int u[12] = {HK_HB, HK_NP, HK_RK, HK_IB, HK_VT, HK_DW, HK_DT, HK_RC | HK_XCM << 1 | HK_AGAC << 2, HK_LIM, HK_CL >> 8, HK_CL & 255, HK_MSH};
-    for (int i = 0; i < 12; i++) tb_bayt(h, u[i]);
-    tb_bayt(h, HK_SMR);
+static void hk_baslik_yaz(Tampon *h, int kimlik) {      /* kimlik 0 (açık alanlar), 1, 2 (seviye varsayılanı); tohum deseni varsa 2 -> 3, 0 -> 4 */
+    tb_bayt(h, HSPW ? (kimlik == 2 ? 3 : 4) : kimlik);
+    if (!kimlik) {
+        tb_bayt(h, HK_NCM); for (int m = 0; m < HK_NCM; m++) tb_bayt(h, HK_ORD[m]);
+        int u[12] = {HK_HB, HK_NP, HK_RK, HK_IB, HK_VT, HK_DW, HK_DT, HK_RC | HK_XCM << 1 | HK_AGAC << 2, HK_LIM, HK_CL >> 8, HK_CL & 255, HK_MSH};
+        for (int i = 0; i < 12; i++) tb_bayt(h, u[i]);
+        tb_bayt(h, HK_SMR);
+    }
+    if (HSPW) { tb_bayt(h, HSPW); for (int k = 0; k < 4; k++) tb_bayt(h, (int)(HSPM >> (8 * k) & 255)); }   /* u8 açıklık, u32 maske (küçük uçlu) */
 }
 static int hk_baslik_oku(Okur *o, uint64_t n) {  /* 0: geçersiz */
     const int kimlik = ok_bayt(o);
-    if (kimlik == 1 || kimlik == 2) { hk_hazir(kimlik, n); return !o->hata && hk_gecerli(n); }
-    if (kimlik != 0) return 0;
-    HK_NCM = ok_bayt(o); if (HK_NCM < 1 || HK_NCM > HKM) return 0;
-    for (int m = 0; m < HK_NCM; m++) HK_ORD[m] = ok_bayt(o);
-    HK_HB = ok_bayt(o); HK_NP = ok_bayt(o); HK_RK = ok_bayt(o); HK_IB = ok_bayt(o); HK_VT = ok_bayt(o); HK_DW = ok_bayt(o); HK_DT = ok_bayt(o);
-    { const int b = ok_bayt(o); if (b > 11) return 0; HK_RC = b & 1; HK_XCM = b >> 1 & 1; HK_AGAC = b >> 2; }
-    HK_LIM = ok_bayt(o); HK_CL = ok_bayt(o) << 8; HK_CL |= ok_bayt(o); HK_MSH = ok_bayt(o); HK_SMR = ok_bayt(o);
+    HSPW = 0; HSPM = 0;
+    if (kimlik < 0 || kimlik > 4) return 0;
+    if (kimlik >= 1 && kimlik <= 3) hk_hazir(kimlik == 3 ? 2 : kimlik, n);     /* 3: seviye 2'nin varsayılanı + tohum deseni */
+    else {                                                                   /* 0, 4: açık alanlar (4: + tohum deseni) */
+        HK_NCM = ok_bayt(o); if (HK_NCM < 1 || HK_NCM > HKM) return 0;
+        for (int m = 0; m < HK_NCM; m++) HK_ORD[m] = ok_bayt(o);
+        HK_HB = ok_bayt(o); HK_NP = ok_bayt(o); HK_RK = ok_bayt(o); HK_IB = ok_bayt(o); HK_VT = ok_bayt(o); HK_DW = ok_bayt(o); HK_DT = ok_bayt(o);
+        { const int b = ok_bayt(o); if (b > 11) return 0; HK_RC = b & 1; HK_XCM = b >> 1 & 1; HK_AGAC = b >> 2; }
+        HK_LIM = ok_bayt(o); HK_CL = ok_bayt(o) << 8; HK_CL |= ok_bayt(o); HK_MSH = ok_bayt(o); HK_SMR = ok_bayt(o);
+    }
+    if (kimlik >= 3) {
+        HSPW = ok_bayt(o); for (int k = 0; k < 4; k++) HSPM |= (uint32_t)ok_bayt(o) << (8 * k);
+        if (!HSPW) return 0;                                                 /* desen alanı yalnız aralıklı tohumda yazılır */
+    }
     return !o->hata && hk_gecerli(n);
 }
 static void hk_kur(uint64_t n) {                 /* tabloları ayır ve ilk değerlerini ver */
@@ -1373,7 +1467,10 @@ static int hk_calis(int mode, uint64_t *seq, uint64_t n) {       /* mode 0: sık
     K.x2 = 0xffffffffu; K.b = (uint8_t *)malloc(HKB);
     if (!K.b) { fprintf(stderr, "bellek yok\n"); exit(1); }
     if (mode) for (int j = 0; j < 4; j++) K.xx = (K.xx << 8) | hk_gir(&K);
-    uint64_t H = 0, rck = 0, kprev = 0, rprev = 0;
+    uint64_t H = 0, rck = 0, kprev = 0, rprev = 0, rcw = 0;      /* rcw: son bazların ters-tümleyeni, en yeni baz en üstte */
+    const int hsp = HSPW != 0, HW = hsp ? HSPW : HK_RK;          /* tohumun açıklığı */
+    uint64_t kn = 0, rn = 0; int knvar = 0;                      /* aralıklı tohum: bir sonraki adımın anahtarları, yeni baz hariç */
+    hsp_kur();
     uint32_t pf = 0, pr = 0; int kvar = 0;
     const uint64_t adim = n / 1000 + 1; uint64_t sonraki = adim;
     for (uint64_t i = 0; i < n; i++) {
@@ -1452,6 +1549,7 @@ static int hk_calis(int mode, uint64_t *seq, uint64_t n) {       /* mode 0: sık
         HNA = k;
         for (int r = 1; r < k; r++) if (HP[r].puan > HP[r - 1].puan) { Isr t = HP[r]; HP[r] = HP[r - 1]; HP[r - 1] = t; }
         rck = (rck >> 2) | ((uint64_t)(3 - sym) << (2 * (HK_RK - 1)));
+        rcw = (rcw >> 2) | ((uint64_t)(3 - sym) << 62);
         if (i < 48) continue;
         if (pf) {                                                  /* ileri aday: x[i] <-> y[pf + 1] */
             const int64_t e1 = (int64_t)pf + 1;
@@ -1461,7 +1559,7 @@ static int hk_calis(int mode, uint64_t *seq, uint64_t n) {       /* mode 0: sık
             }
         }
         if (pr) {                                                  /* ters-tümleyen aday: x[i - t] <-> 3 - y[b0 + t] */
-            const int64_t b0 = (int64_t)pr - HK_RK - 2;
+            const int64_t b0 = (int64_t)pr - HW - 2;
             if (b0 >= 1) {
                 const uint32_t g = esit32(cevir_grup(hk_pakk((int64_t)i - 31)), ~hk_pakk(b0));
                 if (pop32(g) >= HK_VT) hk_isr_kur(b0 - 1, -1, g);
@@ -1471,13 +1569,26 @@ static int hk_calis(int mode, uint64_t *seq, uint64_t n) {       /* mode 0: sık
             pf = HIDX[kprev]; HIDX[kprev] = (uint32_t)i;
             pr = HK_RC ? HIDX[rprev] : 0;
             if (pf) ONAL(&HW2[((uint64_t)pf - 30) >> 5]);
-            if (pr > (uint32_t)HK_RK + 2) ONAL(&HW2[((uint64_t)pr - (uint64_t)HK_RK - 2) >> 5]);
+            if (pr > (uint32_t)HW + 2) ONAL(&HW2[((uint64_t)pr - (uint64_t)HW - 2) >> 5]);
         }
-        kprev = dogrudan ? (H & KMASK) : hsh(H & KMASK, HK_RK) >> (64 - HK_IB);
-        rprev = dogrudan ? rck : hsh(rck, HK_RK) >> (64 - HK_IB);
+        if (hsp) {                         /* aralıklı tohum: pencereden maskeyle seçilen bazlar; ters-tümleyen pencere aynı maskeyle */
+            /* yeni baz ileri anahtarın en altına, ters-tümleyen anahtarın en üstüne girer (maskenin iki ucu hep 1): anahtarlar bir önceki
+             * adımda toplanan kn, rn'ye yeni bazı eklemekle bulunur; adım başına iki toplama (kn, rn bir sonraki adımın gözlerini de verir) */
+            const uint64_t kf = knvar ? kn | (uint64_t)sym : hsp_topla(H);
+            const uint64_t kr = knvar ? rn | ((uint64_t)(3 - sym) << (2 * (HK_RK - 1))) : hsp_topla(rcw >> (64 - 2 * HW));
+            kn = hsp_topla(H << 2); rn = hsp_topla((rcw >> 2) >> (64 - 2 * HW)); knvar = 1;
+            kprev = dogrudan ? kf : hsh(kf, HK_RK) >> (64 - HK_IB);
+            rprev = dogrudan ? kr : hsh(kr, HK_RK) >> (64 - HK_IB);
+        } else {
+            kprev = dogrudan ? (H & KMASK) : hsh(H & KMASK, HK_RK) >> (64 - HK_IB);
+            rprev = dogrudan ? rck : hsh(rck, HK_RK) >> (64 - HK_IB);
+        }
         kvar = 1;
         ONAL(&HIDX[kprev]); if (HK_RC) ONAL(&HIDX[rprev]);
-        if (dogrudan) {                    /* iki adım sonranın gözleri (çıktıyı değiştirmez; chr21 -2'de ~%12 hız): ileri tohumun
+        if (dogrudan && hsp) {             /* aralıklı tohumda aynı önden getirme: yeni baz anahtarın en altına (ileri) / en üstüne (ters) girer */
+            ONAL(&HIDX[kn]);
+            if (HK_RC) for (uint64_t s2 = 0; s2 < 4; s2++) ONAL(&HIDX[rn | ((3 - s2) << (2 * (HK_RK - 1)))]);
+        } else if (dogrudan) {             /* iki adım sonranın gözleri (çıktıyı değiştirmez; chr21 -2'de ~%12 hız): ileri tohumun
                                               4 olası devamı tek satırda, ters-tümleyeninki 4 ayrı satırda */
             ONAL(&HIDX[(H << 2) & KMASK]);
             if (HK_RC) for (uint64_t s2 = 0; s2 < 4; s2++) ONAL(&HIDX[(rck >> 2) | ((3 - s2) << (2 * (HK_RK - 1)))]);
@@ -1781,13 +1892,19 @@ static int geri_kur(const Ayr *a, const uint64_t *seq, Yazici *y) {   /* 0: akı
  *                   0: açık alanlar: u8 model sayısı, model başına u8 derece, u8 karma tablo biti, işaretçi sayısı, tohum k,
  *                   dizin biti, doğrulama eşiği, düşürme penceresi, düşürme eşiği, u8 (ters-tümleyen | düzeltme tablosu << 1 |
  *                   ağaç << 2), u8 sayaç sınırı, u16 (büyük-endian) olasılık kırpması, u8 karıştırıcı kayması, u8 isabet
- *                   tablosu kayması). Ardından 4 akış (aşağıdaki gibi, metin modeliyle) ve hızlı çekirdeğin DNA akışı.
+ *                   tablosu kayması); 3: seviye 2'nin varsayılanı + tohum deseni; 4: açık alanlar + tohum deseni (desen: u8 açıklık,
+ *                   u32 maske, küçük uçlu; d. bit = şimdiki baza uzaklığı d olan baz anahtarda; 1 sayısı = tohum k).
+ *                   Ardından 4 akış (aşağıdaki gibi, metin modeliyle) ve hızlı çekirdeğin DNA akışı.
  *        b3 = 1 (seviye 0; biçim 3): model alanları yok; 4 akış ham saklanır (sıkışık boy = ham boy); DNA akışı ceil(n/4)
  *                   bayt, her baytta 4 baz, ilk baz en üst iki bitte (A=0 C=1 G=2 T=3), son bayttaki boş bitler 0.
  *        ana model (biçim 6), n > 0 ise: u8 HBH K2B MTB R1B; b2 = 0 ise ardından: ağaç türü, ağaç sırası, ir, model bayrakları
  *                   (rm sse indel nn repl), K2 K2S MX NLIM NH RK S11 PA4 PB4 (u8), vu RMAX, 8 x zz RG RBETA RLIM IND_T
  *                   LWINIT LR LR2 NLR, u8 YER, vu OZ, 5 x u8 YR, u8 HAR HAR2 GCR, 9 x vu HAE[3] HAE2[3] GCE[3].
  *                   b2 = 1: -5'in ayarı (aşağıdaki varsayılanlar, OZ = OZ_TUM), düzeltici ağ b5'ten.
+ *        ana model + doğrulamalı aday (biçim 7), n > 0: biçim 6'nın alanları, iki ekle: (1) R1B'den hemen sonra tohum deseni: u8 SPW
+ *                   (0: bitişik tohum); SPW > 0 ise u32 SPM (küçük uçlu; d. bit = şimdiki baza uzaklığı d olan baz anahtarda);
+ *                   (2) b2 = 0 ise alanların sonunda u8 DGVT DGNT DGM0, zz DGGAM DGLMAX; b2 = 1 ise eşik dizi boyundan (dg_kural),
+ *                   ötekiler varsayılan.
  *        4 akış (başlıklar, düzen, istisnalar, maske): vu ham boy; ham boy > 0 ise vu sıkışık boy
  *        akışların verisi sırayla; ardından DNA akışı dosya sonuna kadar. */
 #define VAR_AGAC "cift:ATCG"
@@ -1809,13 +1926,59 @@ static int yeni_varsayilan(void) {
            HAE[0] == 9830 && HAE[1] == 19660 && HAE[2] == 26214 && HAE2[0] == 9830 && HAE2[1] == 19660 && HAE2[2] == 26214 &&
            GCE[0] == 21627 && GCE[1] == 27525 && GCE[2] == 34079;
 }
+/* Doğrulamalı adayın eşiği dizi boyuna bağlıdır (aday gürültüsü, 12-mer başına düşen konum sayısıyla artar): ölçüm (-5):
+ * 5-8 M bazda eşik 16 en iyi (20: +%0,06…+%0,12), 38 M'de 19-20, 139 M bazda ve bütün genomda 20. 2^20 bazdan kısa dizide
+ * kazanç yok (±birkaç bayt): seviyeler orada doğrulamayı kapatır (biçim 6, 0.16 ile aynı dosya). Biçim 7'de b2 = 1 iken
+ * açıcı eşiği bu kuraldan, öteki alanları aşağıdaki varsayılandan alır. */
+#define DG_ALT_N ((uint64_t)1 << 20)
+static int dg_kural(uint64_t n) { return n < ((uint64_t)1 << 24) ? 16 : n < ((uint64_t)1 << 25) ? 18 : 20; }
+static void dg_ayar(int vt) { DGVT = vt; DGNT = 2; DGM0 = 20; DGGAM = 19660; DGLMAX = -65536; }
+static int dg_varsayilan(uint64_t n) { return DGVT == dg_kural(n) && DGNT == 2 && DGM0 == 20 && DGGAM == 19660 && DGLMAX == -65536; }
+/* Aralıklı tohumun deseni (ağırlık 12): ölçüm (-5, eşik kuraldan; bitişik tohuma göre): genel desen insan/fare/kivi 5-8 M bazda
+ * -%0,19…-%0,40, chr21 (38 M) -%0,41, 139 M baz insan -%0,38; kodon deseni (her üç bazdan ikisi: kodonun üçüncü, en değişken konumunu
+ * atlar) üç bakteride -%0,23…-%0,40 (genel desen orada -%0,14…-%0,19; kodon deseni ökaryotta -%0,07…-%0,19). Seçim dizinin kodon
+ * dönemselliğinden: 3 baz arayla eşitlik, 2 ve 4 baz arayla eşitliğin ortalamasından sıksa kodon deseni. Seçilen desen başlığa yazılır. */
+#define SP_GENEL_W 16
+#define SP_GENEL_M 0xF66Fu                         /* 1111011001101111 (soldaki en eski baz) */
+#define SP_KODON_W 17
+#define SP_KODON_M 0x1B6DBu                        /* 11011011011011011 */
+static int SP_OTO = 0;                             /* seviye varsayılanı: desen dizinin kodon dönemselliğinden (DNACM_SP verilirse 0) */
+static int kodon_donemli(const uint64_t *seq, uint64_t n) {
+    uint64_t c[5] = {0, 0, 0, 0, 0};
+    for (uint64_t i = 0; i + 36 <= n; i += 32) {      /* i..i+31 ile i+d..i+d+31 (d = 2, 3, 4): eşit baz sayısı */
+        const uint64_t a = seq[i >> 5], a1 = seq[(i >> 5) + 1];
+        for (int d = 2; d <= 4; d++) {
+            uint64_t x = a ^ ((a >> (2 * d)) | (a1 << (64 - 2 * d)));
+            x = (x | x >> 1) & 0x5555555555555555ull;
+            c[d] += (uint64_t)(32 - pop32((uint32_t)x) - pop32((uint32_t)(x >> 32)));
+        }
+    }
+    return 2 * c[3] > c[2] + c[4];
+}
+#define HSP_GENEL_W 19
+#define HSP_GENEL_M 0x74CAFu                       /* hızlı çekirdeğin genel deseni: 1110100110010101111 (tek yuvalı dizinde daha açık desen iyi) */
+#define HSP_ALT_N ((uint64_t)1 << 20)              /* bundan kısa dizide -2 değişmez (kimlik 2; 0.16 ile aynı dosya) */
+static int HSP_OTO = 0;                            /* -2'de aralıklı tohum KAPALI (bütün genomda -%0,80, ama sıkıştırma süresi +%25;
+                                                      değerlendirme için duruyor). 1 yapılırsa desen kodon dönemselliğinden. DNACM_HSP ile denenir. */
+static void hsp_ortam(void) {                      /* DNACM_HSP = "0" (bitişik) ya da desen (soldaki en eski baz) */
+    const char *p = getenv("DNACM_HSP");
+    if (!p) return;
+    const size_t w = strlen(p);
+    HSP_OTO = 0; HSPW = 0; HSPM = 0;
+    if (!strcmp(p, "0")) return;
+    if (w < 8 || w > 32) { HSPW = 255; return; }   /* geçersiz: hk_gecerli reddeder */
+    HSPW = (int)w;
+    for (size_t j = 0; j < w; j++) { if (p[j] == '1') HSPM |= (uint32_t)1 << (w - 1 - j); else if (p[j] != '0') HSPW = 255; }
+}
+static int DG_KURAL = 0, DG_ALT = 0;              /* seviye varsayılanı: eşik dizi boyundan / kısa dizide kapalı (DNACM_DGVT verilirse ikisi de 0) */
 static uint64_t zz(int32_t v) { return v >= 0 ? (uint64_t)v << 1 : (((uint64_t)(-(int64_t)v)) << 1) - 1; }
 static int32_t zzc(uint64_t u) { return (u & 1) ? (int32_t)(-(int64_t)(u >> 1) - 1) : (int32_t)(u >> 1); }
 static void p64t(Tampon *t, uint64_t v) { for (int i = 0; i < 8; i++) tb_bayt(t, (int)(v >> (8 * i)) & 255); }
 static uint64_t g64o(Okur *o) { uint64_t v = 0; for (int i = 0; i < 8; i++) v |= (uint64_t)ok_bayt(o) << (8 * i); return v; }
 
 static int ayar_gecerli(void) {                   /* hem sıkıştırırken hem açarken aynı denetim */
-    return (K2 == 0 || K2 == 20) && HBH >= 12 && HBH <= 34 && K2B >= 10 && K2B <= 32 && MTB >= 10 && MTB <= 32 &&
+    return (K2 == 0 || (K2 >= 12 && K2 <= 24)) && sp_gecerli() && DGVT >= 0 && DGVT <= 32 && DGNT >= 0 && DGNT <= 8 && DGM0 >= 0 && DGM0 <= 32 &&
+           DGGAM >= 0 && DGGAM <= (4 << 16) && DGLMAX >= LMIN && DGLMAX <= 0 && HBH >= 12 && HBH <= 34 && K2B >= 10 && K2B <= 32 && MTB >= 10 && MTB <= 32 &&
            K2S >= 1 && K2S <= 255 && MX >= 1 && MX <= NMX && NLIM >= 1 && NLIM <= 255 && NH >= 1 && NH <= NHM &&
            RK >= 8 && RK <= 31 && R1B >= 16 && R1B <= 32 && S11 >= 1 && S11 <= 255 && RMAX >= 1 && RMAX <= RCAP &&
            PA4 >= 1 && PA4 <= 255 && PB4 >= 1 && PB4 <= 255 && RG >= 0 && RG <= 65536 && RBETA >= 0 && RBETA <= 65536 &&
@@ -1840,6 +2003,7 @@ static int RK_TEMEL = 12, R1B_TEMEL = 22;         /* seviye + ortam değişkenle
 #define OTO_N (1ULL << 28)
 #define OTO_BUYUK 4395                             /* seviye 5, n > OTO_N: bütçe = n × 4,395 bayt */
 static int SEVIYE;
+#define BUYUK_DIZIN_N ((uint64_t)1 << 31)
 static void boyut_sec(uint64_t n, int rm, uint64_t B, int elle) {   /* tablo boyları: açık verilmediyse dizi boyuna ya da bütçeye göre */
     RK = RK_TEMEL; R1B = R1B_TEMEL;
     if (!elle && !B) {                             /* dizi boyuna göre (küçük dosyada az bellek) */
@@ -1847,9 +2011,16 @@ static void boyut_sec(uint64_t n, int rm, uint64_t B, int elle) {   /* tablo boy
         int v = lg + 2 < 16 ? 16 : lg + 2 > TAVAN ? TAVAN : lg + 2;
         HBH = K2B = MTB = v; if (!R1B_ELLE) R1B = v < R1TAVAN ? v : R1TAVAN;
         if (n > OTO_N) {
+            uint64_t oto = SEVIYE >= 5 ? n / 1000 * OTO_BUYUK + n % 1000 * OTO_BUYUK / 1000 : dizi_bayt(n) + EK_BAYT + n / 4 * 3;
+            if (SEVIYE >= 5 && rm && RK == 12 && !R1B_ELLE && R1B < 24 && n >= BUYUK_DIZIN_N) {   /* seviye 5, insan boyunda dizi: 12 bazlık tohum
+                                       DOĞRUDAN dizinde (2^24 kova); bütçe dizinin büyümesi kadar artar, öteki tablolar aynı kalır (T2T: H26 K28
+                                       T27, bellek +0,75 GiB). Ölçüm (T2T, doğrulamalı aday + aralıklı tohumla; karma dizine göre): ilk 492 M
+                                       bazda -%0,23. Eşik ölçülen boyda: 2^28-2^31 bazda kazanç ölçülmedi, bellek orada görece çok artardı. */
+                oto += ((uint64_t)S11 * 4 << 24) - ((uint64_t)S11 * 4 << R1B);
+                R1B = 24;
+            }
             uint64_t taban = plan_bayt(n, rm, HBH, K2B, MTB, R1B);                /* en az: dizi boyuna göre seçilecek boylar */
             const uint64_t t22 = plan_bayt(n, rm, 22, 22, 22, R1B);              /* butce() 22 bitten başlar */
-            const uint64_t oto = SEVIYE >= 5 ? n / 1000 * OTO_BUYUK + n % 1000 * OTO_BUYUK / 1000 : dizi_bayt(n) + EK_BAYT + n / 4 * 3;
             if (t22 > taban) taban = t22;
             B = oto > taban ? oto : taban;
         }
@@ -1889,7 +2060,7 @@ static const Aday ADAY[NADAY] = {
 };
 static void aday_uygula(int c) { RMAX = ADAY[c].rmax; S11 = ADAY[c].s11; TAVAN = ADAY[c].tavan; NN = ADAY[c].nn; }
 static int IKIBIT = 0;                                    /* seviye 0: desen aramadan 2 bit paketleme */
-/* Seviyeler (0.16): 0 = 2 bit; 1 ve 2 = hızlı çekirdek (2 varsayılan); 3 = ana modelin hafif ayarı + 16 işaretçi (kodon modeli);
+/* Seviyeler (0.16'dan beri; 0.17: 3-5'te doğrulamalı aday ve aralıklı tohum, 5'te insan boyunda doğrudan tohum dizini): 0 = 2 bit; 1 ve 2 = hızlı çekirdek (2 varsayılan); 3 = ana modelin hafif ayarı + 16 işaretçi (kodon modeli);
  * 4 = 32 işaretçi; 5 = en iyi oran (64 işaretçi; büyük dizide büyük tablo düzeni). Ana modelin bütün seviyelerinde düzeltme tablosu
  * ve kodon modeli açık. SEV_AYAR: seviyenin ayar numarası.
  * 0.15'ten: eski 4 kaldırıldı (3 ile 5 arasında küçük bir basamaktı), eski 5 → 4, eski 6 → 5. Eski 7 (sınır: ayar adaylarını dener)
@@ -1912,6 +2083,7 @@ static void seviye_uygula(int yeni_sv, int *rm) {
     default: break;
     }
     OZ |= OZ_XCM | OZ_KOD;                                /* düzeltme tablosu ve kodon modeli */
+    dg_ayar(20); DG_ALT = 1; DG_KURAL = sv > 3; SP_OTO = 1;          /* doğrulamalı aday: ana modelin bütün seviyelerinde; -3'te eşik hep 20 (16 işaretçi), -4 ve -5'te dizi boyundan */
 }
 static void ortam_l(const char *ad, int *v, int n) {             /* "a,b,c": virgülle ayrılmış n tamsayı (eksik kalanlar değişmez) */
     const char *s = getenv(ad);
@@ -1927,6 +2099,24 @@ static void ortam_oku(int *rm) {
     ortam_q("DNACM_RG", &RG, 65536); ortam_q("DNACM_RBETA", &RBETA, 65536); ortam_q("DNACM_RLIM", &RLIM, 65536);
     ortam_q("DNACM_IND_T", &IND_T, 65536); ortam_q("DNACM_LR", &LR, 16777216); ortam_q("DNACM_LR2", &LR2, 16777216);
     ortam_q("DNACM_NLR", &NLR, 16777216);
+    if (getenv("DNACM_DGVT")) { ortam_i("DNACM_DGVT", &DGVT); DG_KURAL = DG_ALT = 0; }
+    {   const char *p = getenv("DNACM_SP");        /* "0": bitişik tohum; desen: "1111011001101111" (soldaki en eski baz); RK = 1 sayısı */
+        if (p) {
+            const size_t w = strlen(p);
+            SP_OTO = 0; SPW = 0; SPM = 0;
+            if (strcmp(p, "0")) {
+                if (w < 8 || w > 32) SPW = 255;        /* geçersiz: ayar_gecerli reddeder */
+                else {
+                    int c = 0;
+                    SPW = (int)w;
+                    for (size_t j = 0; j < w; j++) { if (p[j] == '1') { SPM |= (uint32_t)1 << (w - 1 - j); c++; } else if (p[j] != '0') SPW = 255; }
+                    RK = c;
+                }
+            }
+        }
+    }
+    ortam_i("DNACM_DGNT", &DGNT); ortam_i("DNACM_DGM0", &DGM0);
+    ortam_i("DNACM_DGGAMQ", &DGGAM); ortam_i("DNACM_DGLMAXQ", &DGLMAX);      /* Q16 tamsayı */
     int32_t pa = PA4, pb = PB4; ortam_q("DNACM_PA", &pa, 4); ortam_q("DNACM_PB", &pb, 4); PA4 = pa; PB4 = pb;
     const char *s = getenv("DNACM_WINIT");
     if (s) {                                      /* log2(WINIT), Q16; tamsayı log2 ile */
@@ -1946,10 +2136,10 @@ static void kullanim(void) {
         "  -0..-5  hiz/oran seviyesi (varsayilan -2): -0 desen aramadan 2 bit/baz (disk hizinda; N, maske, basliklar korunur),\n"
         "          -1 hizli cekirdek, yalniz baglam modelleri; -2 varsayilan: hizli cekirdek + tekrar isaretcileri,\n"
         "          -3 ana modelin hafif ayari (kodon modeli dahil; bakteride -2'den ~%%4 kucuk), -4 orta ayar,\n"
-        "          -5 en iyi oran (JARVIS3'e en yakin)\n"
+        "          -5 en iyi oran\n"
         "  -M  bellek butcesi (or. 13.7G, 14000M, bayt; G ve M 1024 tabanli); tablo boyutlari buna gore secilir.\n"
-        "      Verilmezse dizi boyuna gore; 268 M bazdan buyuk dizide tablolar icin baz basina ~0,75 bayt (-5: ~3,6 bayt;\n"
-        "      butun insan genomunda ~10,5 GiB)\n"
+        "      Verilmezse dizi boyuna gore; 268 M bazdan buyuk dizide tablolar icin baz basina ~0,75 bayt (-5: ~3,9 bayt;\n"
+        "      butun insan genomunda ~11,3 GiB)\n"
         "  -H/-K/-T  karma baglam / k=20 dizin / eslesme tablosu bit sayisi (varsayilan: dizi boyuna gore)\n"
         "  -S  k=20 dizinine her n konumda bir yaz (varsayilan 1)\n");
     exit(1);
@@ -1969,7 +2159,7 @@ static void model_turu(const char *agac, int ir, int rm, uint64_t n, int *vars, 
     *vars = *ag = 0;
     if (!n) return;
     const int nn0 = NN; NN = 1;
-    *vars = varsayilan_mi(agac, ir, rm) && yeni_varsayilan();
+    *vars = varsayilan_mi(agac, ir, rm) && yeni_varsayilan() && (!DGVT || dg_varsayilan(n));
     NN = nn0; *ag = *vars && NN;
 }
 static void model_alan_yaz(Tampon *h, const char *agac, int ir, int rm) {
@@ -1988,6 +2178,7 @@ static void model_alan_yaz(Tampon *h, const char *agac, int ir, int rm) {
     for (int i = 0; i < 3; i++) tb_vu(h, (uint64_t)HAE[i]);
     for (int i = 0; i < 3; i++) tb_vu(h, (uint64_t)HAE2[i]);
     for (int i = 0; i < 3; i++) tb_vu(h, (uint64_t)GCE[i]);
+    if (DGVT) { tb_bayt(h, DGVT); tb_bayt(h, DGNT); tb_bayt(h, DGM0); tb_vu(h, zz(DGGAM)); tb_vu(h, zz(DGLMAX)); }   /* biçim 7 */
 }
 
 static int sikistir(const char *gir, const char *cik, const char *agac, int ir, uint64_t B, int elle) {
@@ -2058,6 +2249,11 @@ static int sikistir(const char *gir, const char *cik, const char *agac, int ir, 
     } else if (HIZLI && n) {                       /* seviye 1, 2: hızlı çekirdek; yan akışlar metin modeliyle (baz yoksa: alttaki genel yol, biçim 6) */
         hk_hazir(SEVIYE, n);
         const int kimlik = hk_ortam() ? 0 : SEVIYE;
+        hsp_ortam();
+        if (HSP_OTO && kimlik == 2 && n >= HSP_ALT_N) {     /* seviye 2: aralıklı tohum, desen dizinin kodon dönemselliğinden (başlığa yazılır) */
+            const int kd = kodon_donemli(seq, n);
+            HSPW = kd ? SP_KODON_W : HSP_GENEL_W; HSPM = kd ? SP_KODON_M : HSP_GENEL_M;
+        }
         const uint64_t plan = hk_gecerli(n) ? hk_plan(n) : 0;
         if (!plan || (B && plan > B)) {
             if (!plan) fprintf(stderr, "gecersiz ayar (DNACM_H* degiskeni; tablo bitleri dizi boyuna gore sinirli)\n");
@@ -2116,6 +2312,10 @@ static int sikistir(const char *gir, const char *cik, const char *agac, int ir, 
             enk_var = nd == n && enk.n > 0;
             if (!enk_var) tb_bosalt(&enk);
         }
+        if (DG_ALT && n < DG_ALT_N) DGVT = 0; else if (DG_KURAL) DGVT = dg_kural(n);
+        if (!DGVT || (SP_OTO && RK != 12)) { SPW = 0; SPM = 0; }                  /* aralıklı tohum yalnız doğrulamalı adayla (biçim 7); doğrulama kapalıysa
+                                                                                     DNACM_SP deseninden yalnız RK kalır (bitişik tohum, biçim 6) */
+        else if (SP_OTO) { const int kd = kodon_donemli(seq, n); SPW = kd ? SP_KODON_W : SP_GENEL_W; SPM = kd ? SP_KODON_M : SP_GENEL_M; }
         boyut_sec(n, rm, B, elle);
         if (!ayar_gecerli()) {
             fprintf(stderr, "gecersiz ayar (tablo boyutu ya da DNACM_* degiskeni)\n");
@@ -2124,9 +2324,14 @@ static int sikistir(const char *gir, const char *cik, const char *agac, int ir, 
         }
         int vars, ag;
         model_turu(agac, ir, rm, n, &vars, &ag);
+        if (n && DGVT) h.b[4] = 7;                 /* biçim 7: ana model + doğrulamalı aday alanları */
         tb_bayt(&h, a.son_nl | a.cr0 << 1 | vars << 2 | ag << 5); tb_vu(&h, n);
         if (n) {
             tb_bayt(&h, HBH); tb_bayt(&h, K2B); tb_bayt(&h, MTB); tb_bayt(&h, R1B);
+            if (h.b[4] == 7) {                     /* biçim 7: tohum deseni (u8 açıklık; 0 değilse u32 maske, küçük uçlu) */
+                tb_bayt(&h, SPW);
+                if (SPW) for (int k = 0; k < 4; k++) tb_bayt(&h, (int)(SPM >> (8 * k) & 255));
+            }
             if (!vars) model_alan_yaz(&h, agac, ir, rm);
         }
         Tampon sik[AKN]; memset(sik, 0, sizeof sik);
@@ -2191,7 +2396,7 @@ static int ac(const char *gir, const char *cik) {
     char agac[16]; snprintf(agac, sizeof agac, "%s", VAR_AGAC);
     uint64_t ahn[AKN] = {0}, asn[AKN] = {0};
     int ikibit = 0, hizli = 0;
-    int iyi = hn >= 6 && !memcmp(hb, "VSC7", 4) && hb[5] <= 2 && (hb[4] == 6 || (!hb[5] && (hb[4] == 3 || hb[4] == 4)));
+    int iyi = hn >= 6 && !memcmp(hb, "VSC7", 4) && hb[5] <= 2 && (hb[4] == 6 || (!hb[5] && (hb[4] == 3 || hb[4] == 4 || hb[4] == 7)));
     if (!iyi && hn >= 6 && !memcmp(hb, "VSC7", 4) && hb[4] <= 5) {
         fprintf(stderr, "bu dosya VisionC'nin eski bir gelistirme surumuyle yazilmis (bicim %d); bu surum acmaz\n", hb[4]);
         fclose(fi); return 1;
@@ -2204,12 +2409,18 @@ static int ac(const char *gir, const char *cik) {
     if (iyi && !kip) {
         bayrak = ok_bayt(&o); n = ok_vu(&o);
         ikibit = bayrak >> 3 & 1; hizli = bayrak >> 4 & 1;
-        iyi = !o.hata && n <= boy && (bayrak <= 31 || (alt == 6 && bayrak <= 63 && (bayrak & 4))) &&
-              (hizli ? alt == 4 && !(bayrak & 12) : ikibit ? alt == 3 && !(bayrak & 4) : alt == 6);
+        iyi = !o.hata && n <= boy && (bayrak <= 31 || ((alt == 6 || alt == 7) && bayrak <= 63 && (bayrak & 4))) &&
+              (hizli ? alt == 4 && !(bayrak & 12) : ikibit ? alt == 3 && !(bayrak & 4) : (alt == 6 || (alt == 7 && n)));
         if (iyi && n && hizli) iyi = hk_baslik_oku(&o, n);
         if (iyi && n && !ikibit && !hizli) {
             HBH = ok_bayt(&o); K2B = ok_bayt(&o); MTB = ok_bayt(&o); R1B = ok_bayt(&o);
+            SPW = 0; SPM = 0;
+            if (alt == 7) {                        /* tohum deseni */
+                SPW = ok_bayt(&o);
+                if (SPW) for (int k = 0; k < 4; k++) SPM |= (uint32_t)ok_bayt(&o) << (8 * k);
+            }
             yeni_ayar();                            /* rejim alanlarının varsayılanı (b2 = 0 ise aşağıda okunur) */
+            dg_ayar(alt == 7 ? dg_kural(n) : 0);     /* biçim 6: doğrulamalı aday yok; biçim 7: b2 = 1 ise varsayılanı (eşik dizi boyundan) */
             if (bayrak & 4) NN = bayrak >> 5 & 1;   /* varsayılan ayar: düzeltici ağ b5'te */
             else {
                 int tur = ok_bayt(&o), sira = ok_bayt(&o);
@@ -2226,6 +2437,12 @@ static int ac(const char *gir, const char *cik) {
                 HAR = ok_bayt(&o); HAR2 = ok_bayt(&o); GCR = ok_bayt(&o);
                 int *e9[9] = {&HAE[0], &HAE[1], &HAE[2], &HAE2[0], &HAE2[1], &HAE2[2], &GCE[0], &GCE[1], &GCE[2]};
                 for (int i = 0; i < 9; i++) { uint64_t u = ok_vu(&o); *e9[i] = u > 65536 ? -1 : (int)u; }
+                if (alt == 7) {
+                    DGVT = ok_bayt(&o); DGNT = ok_bayt(&o); DGM0 = ok_bayt(&o);
+                    { uint64_t u = ok_vu(&o); DGGAM = u > 0xFFFFFFFFull ? INT32_MIN : zzc(u); }
+                    { uint64_t u = ok_vu(&o); DGLMAX = u > 0xFFFFFFFFull ? INT32_MIN : zzc(u); }
+                    if (!DGVT) o.hata = 1;         /* biçim 7 yalnız doğrulamalı aday açıkken yazılır */
+                }
                 iyi = (tur == 'z' || tur == 'c') && ir <= 1 && mb <= 31;
             }
             iyi = iyi && !o.hata && ayar_gecerli() && build_tree(agac);
@@ -2346,7 +2563,7 @@ int main(int argc, char **argv) {
         if (o == 'q') { SESSIZ = 1; a++; continue; }
         if (o >= '0' && o <= '9' && !argv[a][2]) {
             SEVIYE = o - '0'; a++;
-            if (SEVIYE >= NSEV) { fprintf(stderr, "seviye 0..%d olabilir (0.16'da 6 ve 7 yok; en iyi oran -5)\n", NSEV - 1); exit(1); }
+            if (SEVIYE >= NSEV) { fprintf(stderr, "seviye 0..%d olabilir (6 ve 7 yok; en iyi oran -5)\n", NSEV - 1); exit(1); }
             continue;
         }
         if (a + 1 >= argc) kullanim();

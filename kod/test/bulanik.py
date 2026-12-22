@@ -121,6 +121,17 @@ def secenek(rng):
         e['DNACM_HCL'] = str(rng.choice([0, 1, 24, 100, 2047]))
         e['DNACM_HMSH'] = str(rng.randint(8, 24))
         e['DNACM_HSMR'] = str(rng.randint(1, 12))
+        if int(e['DNACM_HNP']) > 0 and rk <= 30 and rng.random() < 0.5:   # + tohum deseni (kimlik 4); ağırlık = tohum k
+            ac = rng.randint(rk + 1, 32)
+            ic = [1] * (rk - 2) + [0] * (ac - rk); rng.shuffle(ic)
+            e['DNACM_HSP'] = '1' + ''.join(map(str, ic)) + '1'
+    elif sv == 2 and rng.random() < 0.5:                              # seviye 2'nin varsayılanı + tohum deseni (kimlik 3); ağırlık 12
+        if rng.random() < 0.2:
+            e['DNACM_HSP'] = '0'
+        else:
+            ac = rng.randint(13, 32)
+            ic = [1] * 10 + [0] * (ac - 12); rng.shuffle(ic)
+            e['DNACM_HSP'] = '1' + ''.join(map(str, ic)) + '1'
     if rng.random() < 0.1:
         a += ['-M', rng.choice(['1.2G', '1300M', '1500000000'])]   # bellek bütçesi yolu (T2T kiti bunu kullanır)
     if rng.random() < 0.3:
@@ -131,6 +142,26 @@ def secenek(rng):
             e[ad] = str(rng.randint(1, 15))
         for ad in ('DNACM_HAE', 'DNACM_HAE2', 'DNACM_GCE'):
             e[ad] = ','.join(map(str, sorted(rng.randint(0, 65536) for _ in range(3))))
+    if rng.random() < 0.4:                                              # doğrulamalı aday alanları (biçim 7) ve tohum ayarları
+        e['DNACM_DGVT'] = str(rng.choice([0, 1, 12, 16, 18, 20, 22, 26, 32]))
+        e['DNACM_DGNT'] = str(rng.randint(0, 8))
+        e['DNACM_DGM0'] = str(rng.randint(0, 32))
+        e['DNACM_DGGAMQ'] = str(rng.choice([0, 1000, 19660, 65536, 262144]))
+        e['DNACM_DGLMAXQ'] = str(rng.choice([0, -65536, -300000, -6531176]))
+        if rng.random() < 0.5:
+            e['DNACM_K2'] = str(rng.choice([0, 12, 14, 16, 20, 24]))
+        if rng.random() < 0.5:
+            e['DNACM_RK'] = str(rng.randint(8, 14))
+            e['DNACM_R1B'] = str(rng.choice([16, 17, 18]))
+            e['DNACM_S11'] = str(rng.choice([1, 4, 16, 32]))
+        if rng.random() < 0.6:                                          # tohum deseni (biçim 7): bitişik ya da rastgele aralıklı
+            if rng.random() < 0.2:
+                e['DNACM_SP'] = '0'
+            else:
+                ag = rng.randint(8, 14); ac = rng.randint(ag + 1, 32)
+                ic = [1] * (ag - 2) + [0] * (ac - ag); rng.shuffle(ic)
+                e['DNACM_SP'] = '1' + ''.join(map(str, ic)) + '1'           # RK = 1 sayısı (DNACM_RK'yi ezer)
+                e['DNACM_R1B'] = str(rng.choice([16, 17, 18, 20]))
     return a, e
 
 

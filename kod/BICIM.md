@@ -8,14 +8,16 @@ Bütün sayılar küçük-endian. `vu` = işaretsiz LEB128 (7 bit/bayt, düşük
 | Alan | Tür | Açıklama |
 |---|---|---|
 | imza | 4 bayt | `VSC7` |
-| biçim | u8 | 3 = 2 bit DNA akışı; 4 = hızlı çekirdek; 6 = ana model, ayrıca kip 1 ve kip 2 (aşağıda). Başka değer geçersiz |
+| biçim | u8 | 3 = 2 bit DNA akışı; 4 = hızlı çekirdek; 6 = ana model, ayrıca kip 1 ve kip 2 (aşağıda); 7 = ana model + doğrulamalı aday ve tohum deseni (0.17). Başka değer geçersiz |
 | kip | u8 | 0 = FASTA/DNA ayrıştırma, 1 = ham (genel metin modeli), 2 = sakla (sıkıştırılmamış) |
 | boy | vu | özgün dosyanın bayt sayısı (< 2^32 − 16) |
 | özet | u64 | özgün dosyanın FNV-1a 64 özeti (başlangıç 0xcbf29ce484222325, çarpan 0x100000001b3) |
 
 **Biçim.** DNA akışının hangi kodlayıcıyla yazıldığını söyler: 3 = seviye 0 (bayrak b3), 4 = seviye 1 ve 2 (bayrak b4), 6 = ana
-model (seviye 3–7), metin kipi (kip 1), sakla kipi (kip 2) ve baz içermeyen dosya. 0, 1, 2 ve 5 geliştirme sürümlerinde
-kullanıldı; açıcı bunları reddeder ve ileride yeniden kullanılmazlar.
+model (seviye 3–5), metin kipi (kip 1), sakla kipi (kip 2) ve baz içermeyen dosya; 7 = ana model + doğrulamalı aday (0.17'den
+beri seviye 3–5, n ≥ 2^20 bazda; daha kısa dizide biçim 6 yazılır ve dosya 0.16'nınkiyle aynıdır). 0, 1, 2 ve 5 geliştirme
+sürümlerinde kullanıldı; açıcı bunları reddeder ve ileride yeniden kullanılmazlar. 0.17'nin açıcısı 0.16'nın bütün dosyalarını
+açar; 0.16 biçim 7'yi ve biçim 4'ün kimlik 3 ve 4'ünü tanımaz.
 
 **kip 2:** ardından özgün dosyanın `boy` baytı.
 **kip 1:** ardından bütün dosya, metin modeliyle (§4) tek akış olarak, dosya sonuna kadar.
@@ -23,12 +25,14 @@ kullanıldı; açıcı bunları reddeder ve ileride yeniden kullanılmazlar.
 
 | Alan | Tür | Açıklama |
 |---|---|---|
-| bayrak | u8 | b0 = son satırın satır sonu var; b1 = temel satır sonu CRLF; b2 = model ayarları `-5`'in ayarı (kısa yazım; 0.15'te `-6`, 0.16'ya kadar komut satırının varsayılanıydı); b3 = 2 bit DNA akışı (yalnız biçim 3, b2 = 0); b4 = hızlı çekirdek (yalnız biçim 4, b2 = b3 = 0); b5 = düzeltici ağ açık (yalnız biçim 6 ve b2 = 1) |
+| bayrak | u8 | b0 = son satırın satır sonu var; b1 = temel satır sonu CRLF; b2 = model ayarları `-5`'in ayarı (kısa yazım; 0.15'te `-6`, 0.16'ya kadar komut satırının varsayılanıydı); b3 = 2 bit DNA akışı (yalnız biçim 3, b2 = 0); b4 = hızlı çekirdek (yalnız biçim 4, b2 = b3 = 0); b5 = düzeltici ağ açık (yalnız biçim 6 ya da 7 ve b2 = 1) |
 | n | vu | DNA akışındaki baz sayısı (ACGT/acgt) |
-| hızlı çekirdek | | yalnız n > 0 ve b4 = 1 ise: kimlik (u8) ve, kimlik 0 ise, açık ayar alanları (aşağıda). Bu durumda sonraki üç satır yoktur |
+| hızlı çekirdek | | yalnız n > 0 ve b4 = 1 ise: kimlik (u8); kimlik 0 ve 4 ise açık ayar alanları; kimlik 3 ve 4 ise ardından tohum deseni (aşağıda). Bu durumda sonraki dört satır yoktur |
 | tablolar | 4 × u8 | yalnız n > 0, b3 = 0 ve b4 = 0 ise: HBH, K2B, MTB, R1B (tablo bit sayıları) |
+| tohum deseni | u8 [+ u32] | yalnız biçim 7 ve n > 0 ise, R1B'den hemen sonra (b2 = 1 iken de): SPW (açıklık); SPW > 0 ise ardından SPM (u32). Aşağıda |
 | model ayarları | | yalnız n > 0, b2 = 0, b3 = 0 ve b4 = 0 ise: ağaç türü (`c`/`z`), ağaç sırası (4 × 2 bit), ir, model bayrakları (b0 tekrar kümeleri, b1 SSE, b2 indel, b3 ağ, b4 değiştirme), K2, K2S, MX, NLIM, NH, RK, S11, PA4, PB4 (u8), RMAX (vu), RG, RBETA, RLIM, IND_T, LWINIT, LR, LR2, NLR (8 × zz) |
 | rejim alanları | | yalnız n > 0, b2 = 0, b3 = 0 ve b4 = 0 ise, model ayarlarının ardından: YER (u8), OZ (vu, ≤ 2047), YR (5 × u8), HAR, HAR2, GCR (u8), HAE[3], HAE2[3], GCE[3] (9 × vu) |
+| doğrulama alanları | | yalnız biçim 7, n > 0 ve b2 = 0 ise, rejim alanlarının ardından: DGVT (u8, eşik 1…32), DGNT (u8, 0…8), DGM0 (u8, 0…32), DGGAM (zz, Q16, 0…4·65536), DGLMAX (zz, Q16, LMIN…0) |
 | 4 akış dizini | | sırayla başlıklar, düzen, istisnalar, maske: her biri ham boy (vu); ham boy > 0 ise sıkışık boy (vu) |
 
 **2 bit DNA akışı (b3 = 1, seviye 0).** Model alanları yoktur. Dört akış ham saklanır: sıkışık boy = ham boy ve akışın
@@ -43,7 +47,8 @@ kırpılır (u); dizin biti IB = lg + 1, 16…24 arasına kırpılır; karma tab
 ters-tümleyen açık, ağaç 2, LIM 15, CL 24, SMR 6. Kimlik 1: üç bağlam modeli, dereceler 1, ⌊(1 + u) / 2⌋, u; işaretçi yok,
 düzeltme tablosu yok, VT 22, MSH 15. Kimlik 2: dört bağlam modeli, dereceler 1, 1 + ⌊3(u − 1) / 10⌋, 1 + ⌊7(u − 1) / 10⌋, u;
 6 işaretçi, düzeltme tablosu açık, VT 24, MSH 16. (Büyük dizide u = 11: kimlik 1 → 1, 6, 11; kimlik 2 → 1, 4, 8, 11.)
-Bu kural biçim 4'ün parçasıdır. `kimlik` 0 ise ayarlar açık yazılır:
+Bu kural biçim 4'ün parçasıdır. `kimlik` 3, kimlik 2'nin ayarlarıdır + tohum deseni; `kimlik` 4, kimlik 0'ın açık alanlarıdır +
+tohum deseni (ikisi de 0.17'den; desen aşağıda). `kimlik` 0 ise ayarlar açık yazılır:
 
 | Alan | Tür | Sınır |
 |---|---|---|
@@ -85,25 +90,53 @@ Model (tam tanım: `visionc.c`, `hk_calis`; bütün hesaplar tamsayı, kaydırma
   işaretçi varsa min(sayı, 3) × en iyi işaretçinin düzeyi, ikinci düğümde ayrıca "ilk bit en iyi işaretçiyle tuttu mu";
   yoksa en yüksek dereceli modelin o düğümdeki sayacı (işaretçili ayarda >> 1).
 - **Kodlayıcı** ana modelle aynıdır (32 bit; bitişte en çok 1 bayt; açıcı eksik baytları 0 okur).
+- **Tohum deseni (kimlik 3 ve 4).** Açık alanlardan (kimlik 4) ya da kimlik 2'nin ayarlarından (kimlik 3) sonra: açıklık (u8,
+  8…32) ve maske (u32, küçük uçlu). Koşullar: maskenin 0. ve (açıklık − 1). biti 1, açıklık ve üstü bitler 0, 1 sayısı = RK (≤ 31),
+  NP > 0. Dizinin anahtarı son açıklık kadar bazdan, maskede biti 1 olan uzaklıklardaki bazlarla toplanır (uzaklık 0 en düşük iki
+  bitte); 2·RK ≤ IB ise doğrudan, değilse karma(anahtar, RK) >> (64 − IB). Ters-tümleyen adayın hizası b0 = pr − açıklık − 2
+  (bitişik tohumda pr − RK − 2). Gerisi (32 bazlık sınama, VT) aynıdır.
 
 Seviyeler (`-0..-5`) yalnız bu alanları seçer; seviye numarası dosyaya yazılmaz, açıcının bilmesi gerekmez. `-0` 2 bit
-akışıdır; `-1` ve `-2` hızlı çekirdektir (kimlik 1 ve 2; `-2` komut satırının varsayılanı); `-3`…`-5` ana modeldir (düzeltme
-tablosu ve kodon modeli açık): `-3` hafif ayar (K2 0, MX 2, SSE kapalı, ir 0, RMAX 16, S11 8, tablolar en çok 20 bit), `-4`
+akışıdır; `-1` ve `-2` hızlı çekirdektir (kimlik 1 ve 2; `-2` komut satırının varsayılanı; kimlik 3 ve 4'ü seviyeler yazmaz,
+yalnız deney için `DNACM_HSP` ile seçilir); `-3`…`-5` ana modeldir (düzeltme tablosu ve kodon modeli açık; 0.17'den beri n ≥ 2^20
+bazda doğrulamalı aday ve tohum deseniyle biçim 7): `-3` hafif ayar (K2 0, MX 2, SSE kapalı, ir 0, RMAX 16, S11 8, tablolar en çok 20 bit), `-4`
 RMAX 32, S11 8, `-5` en iyi oran (RMAX 64, S11 16). `-5` dışındaki model seviyeleri b2 = 0 ile tam ayar bloğunu yazar.
 0.15'ten: eski `-4` (RMAX 16, S11 8, K2 0) kaldırıldı, `-5` → `-4`, `-6` → `-5`; sınır seviyesi (`-7`: ilk 64 M bazı birkaç ayar
 adayıyla sıkıştırıp en küçüğünü seçen kodlayıcı) kapalı, yeni tasarımını bekliyor. Biçim değişmedi; eski dosyalar açılır.
 Tablo boyları (H, K, T) da kodlayıcının seçimidir: `-M` verilmezse dizi boyuna göre (en çok 20, 22 ya da 24 bit), 268 M
 bazdan büyük dizide bütçe kendiliğinden: tablolar için baz başına ~0,75 bayt; `-5`'te bütçe baz başına 4,395 bayt
-(bütün insan genomunda H=26 K=28 T=27, `-M 13700000000` ile aynı plan ve aynı dosya; gerçek bellek ~10,5 GiB). Tohum dizininin alanları (RK, R1B, S11) kodlayıcının seçimidir: seviyeler RK 12, R1B ≤ 22 kullanır; `-M` bütçesi dizini büyütmez
-(büyük dizin, RK 13 ve R1B 26, bütün genomda kazandırmadı; elle `DNACM_RK`, `DNACM_R1B` ile seçilebilir). 2·RK ≤ R1B ise dizin
-doğrudan adreslidir.
+(bütün insan genomunda H=26 K=28 T=27). Tohum dizininin alanları (RK, R1B, S11) kodlayıcının seçimidir: seviyeler RK 12,
+R1B ≤ 22 kullanır; 0.17'den beri `-5`, `-M` verilmezse 2^31 bazdan büyük dizide R1B 24 seçer (12 bazlık tohum doğrudan dizinde,
+2^24 kova) ve bütçeyi dizinin büyümesi kadar artırır: bütün insan genomunda H=26 K=28 T=27 R1B=24, gerçek bellek ~11,3 GiB.
+`-M` bütçesi dizini büyütmez (RK 13 ve R1B 26 bütün genomda kazandırmadı; elle `DNACM_RK`, `DNACM_R1B` ile seçilebilir).
+2·RK ≤ R1B ise dizin doğrudan adreslidir.
 Varsayılan model ayarları: `cift:ATCG`, ir 1, bütün bayraklar 1, K2 20, K2S 1, MX 3, NLIM 255, NH 32, RK 12, S11 16,
 PA4 6, PB4 2, RMAX 64, RG 58982, RBETA 58982, RLIM 589824, IND_T 65536, LWINIT −435412, LR 67109, LR2 33554, NLR 201327.
 
 **Varsayılan ayar (b2 = 1).** Yukarıdaki model ayarları + YER 2, OZ 2047, YR 4,6,4,4,5, HAR 6, HAR2 3, GCR 5, HAE = HAE2 =
 9830, 19660, 26214, GCE = 21627, 27525, 34079 (eşikler Q16); düzeltici ağ (NN) bayrak b5'ten. b2 = 0 iken bütün ayarlar ve
 rejim alanları açık yazılır. OZ'nin her biti bir model bileşenini açar (aşağıdaki tablo); kapalı bileşenin karıştırıcı
-girdileri 0'dır.
+girdileri 0'dır. Biçim 7'de b2 = 1 iken doğrulama alanları: DGVT dizi boyundan (n < 2^24 → 16, n < 2^25 → 18, değilse 20),
+DGNT 2, DGM0 20, DGGAM 19660, DGLMAX −65536; tohum deseni b2 = 1 iken de açık yazılır.
+
+**Tohum deseni (biçim 7).** SPW = 0: kısa tohum dizininin anahtarı son RK bazdır (biçim 6'daki gibi). SPW > 0 (8…32): son SPW
+bazdan, SPM'de biti 1 olan uzaklıklardaki bazlar (d. bit = şimdiki baza uzaklığı d olan baz), artan uzaklık sırasıyla (uzaklık 0
+en düşük iki bitte) 2·RK bitlik anahtarda toplanır. Koşullar: SPM'nin 0. ve (SPW − 1). biti 1, SPW ve üstü bitler 0, 1 sayısı =
+RK. 2·RK ≤ R1B ise kova = anahtar; değilse kova = karma(anahtar, 55) >> (64 − R1B) ve aday, kayıtlı pencerenin maskeli
+konumlarında şimdiki pencereyle (ileri) ya da onun ters-tümleyeniyle (ters) eşitse kabul edilir. Ters zincir araması: son SPW
+bazın ters-tümleyeninin anahtarı (aynı maske). İşaretçinin konumu: ileri e + 1, ters e − W (e: kayıtlı pencerenin son bazı;
+W = SPW ya da RK).
+
+**Doğrulamalı aday (biçim 7; iki tohum dizininin adayları).** m = son 32 bazla adayın hizalı 32 bazı arasındaki eşit baz sayısı
+(ters zincirde tümleyen ve ters sıra). Hesaplanamıyorsa (dizinin başı, örtüşen ters kopya) aday doğrulanmadan, biçim 6'daki ilk
+değerlerle eklenir. m < DGVT ise aday atılır. Yoksa isabet sayaçları nt = ⌊(32 − k)·DGNT / 4⌋, nh = ⌊(m − k)·DGNT / 4⌋ (k =
+tohumun baz sayısı: RK ya da K2) ile başlar; ilk ağırlığın log2'si l0 = LWINIT, m > DGM0 ise min(LWINIT + (m − DGM0)·DGGAM,
+DGLMAX). Küme doluyken (RMAX) değiştirme açıksa en küçük l'li işaretçi (eşitlikte ilki) l < l0 ise adayın yerine bırakılır,
+değilse aday atılır.
+
+**Kodlayıcının seçimi (biçimin parçası değil; açıcı başlıktakini uygular).** Doğrulama n < 2^20 bazda kapalıdır (biçim 6). `-3`'te
+eşik 20, `-4` ve `-5`'te kısa yazımdaki kural. Desen: 2·c3 > c2 + c4 ise (c_d = "baz[i] = baz[i − d]" sayısı, bütün dizi) kodon
+deseni `11011011011011011` (SPM 0x1B6DB, SPW 17; kodonun üçüncü konumunu atlar), değilse `1111011001101111` (0xF66F, 16).
 
 **Düzeltme tablosu (OZ b9).** Tekrar kümelerinden (ileri ve ters) her biri için en olası baz s ve log2(o bazın ağırlığı /
 öteki üç bazın ağırlığı) Q16 (küme boşsa s = 4, oran −40; tek baz doluysa +40); düzey = (oran >> 16) + 2, 0…7'ye kırpılır.
@@ -184,5 +217,5 @@ karıştırıcı ağırlıkları bayttaki bit önekiyle (256) seçilir, öğrenm
 
 ## 5. Denetim
 
-- `kod/test/tasinabilirlik.sh`: 12 derleme/mimari varyantı × 108 dosya (12 girdi × `-5`, `-0`, `-1` ve `-2`; 20 ayar kümesi × 3 girdi: seviyeler, `-M` bütçesi, hızlı çekirdeğin açık ayarları, model bileşenleri kapalı ayarlar); bütün dosyalar referansla bayt bayt aynı olmalı ve her varyant referans dosyaları doğru açmalı.
+- `kod/test/tasinabilirlik.sh`: 12 derleme/mimari varyantı × 159 dosya (12 girdi × `-5`, `-0`, `-1` ve `-2`; 37 ayar kümesi × 3 girdi: seviyeler, `-M` bütçesi, hızlı çekirdeğin açık ayarları, model bileşenleri kapalı ayarlar, doğrulama alanları, tohum desenleri); bütün dosyalar referansla bayt bayt aynı olmalı ve her varyant referans dosyaları doğru açmalı.
 - `kod/test/bulanik.py`: rastgele FASTA/ikili dosyaların gidiş-dönüşü ve bozulmuş .vc dosyaları (temizleyicili derleme).
