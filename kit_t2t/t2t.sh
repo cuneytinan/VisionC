@@ -10,7 +10,7 @@
 #     jarvis_c = JARVIS3 sıkıştırma (Run56 ayarları)     jarvis_d = JARVIS3 açma + karşılaştırma
 #   hepsi = kur -> test -> veri -> vc_c -> vc_d -> jarvis_c -> jarvis_d   (visionc = vc_c + vc_d; sikistir = vc_c + jarvis_c)
 #   hiz   = kur -> test -> veri, sonra iki aracı T2T'de birkaç dakika koşturup bu makinedeki hızlarından süreyi tahmin eder
-#   Uzun adımlarda dakikada bir ilerleme satırı: yüzde, hız, adımın kalan süresi, kitin tahmini bitişi (results/ILERLEME.txt).
+#   Uzun adımlarda dakikada bir ilerleme satırı: yüzde, hız, adımın kalan süresi, kitin tahmini bitişi (results/PROGRESS.txt).
 # Ortam: VC_IS=çalışma klasörü (varsayılan ~/visionc_t2t), VC_APT=0 paket kurulumunu atlar,
 #        VC_BUTCE=bayt (VisionC bütçesi; varsayılan JARVIS3'ün bu makinede ölçülen tepe belleği, yoksa 13,7e9),
 #        VC_SEVIYE="7" (sırayla koşulacak VisionC seviyeleri; 7 varsayılan seviye; "7 9" ile en yüksek oran da),
@@ -46,7 +46,7 @@ JARGS=(-lr 0.01 -hs 248 -cm 1:1:0:0.9/0:0:0:0 -cm 3:1:0:0.9/0:0:0:0 -cm 6:1:0:0.
        -cm 11:10:1:0.9/0:0:0:0 -cm 14:200:1:0.9/1:10:1:0.9 -rm 300:14:0.88:7:0.85:0:0.01:4
        -rm 300:14:0.88:7:0.85:2:0.01:4 -rm 500:12:0.88:7:0.85:0:0.01:15)   # Run56 ile birebir
 
-log() { echo "[$(date '+%F %T')] $*" | tee -a "$W/gunluk.txt"; cp -f "$W/gunluk.txt" "$SONUC/gunluk.txt" 2>/dev/null || true; }
+log() { echo "[$(date '+%F %T')] $*" | tee -a "$W/log.txt"; cp -f "$W/log.txt" "$SONUC/log.txt" 2>/dev/null || true; }
 bitti() { [ -f "$W/.bitti_$1" ]; }
 # kitteki VisionC kaynağı derlenmiş ikiliden farklı bir sürümse: VisionC yeniden derlenir ve test edilir. Önceki sürümün
 # biten VisionC sonuçları (sıkıştırılmış dosya, süre/bellek, günlük, işaretler) $W/onceki_<sürüm>/ klasörüne taşınır ve
@@ -71,8 +71,8 @@ if [ -f "$W/.bitti_kur" ]; then
     esac
 fi
 echo "$KITSURUM" > "$W/.kit_surum"
-isaretle() { touch "$W/.bitti_$1"; cp -f "$W/gunluk.txt" "$SONUC/gunluk.txt" 2>/dev/null || true; }
-hata() { log "HATA: $*"; cp -f "$W/gunluk.txt" "$SONUC/gunluk.txt" 2>/dev/null || true; exit 1; }
+isaretle() { touch "$W/.bitti_$1"; cp -f "$W/log.txt" "$SONUC/log.txt" 2>/dev/null || true; }
+hata() { log "HATA: $*"; cp -f "$W/log.txt" "$SONUC/log.txt" 2>/dev/null || true; exit 1; }
 
 # süre + tepe bellek ölçer (/usr/bin/time gerekmez): olc cikti.txt komut...
 cat > "$W/olc.py" <<'EOF'
@@ -181,9 +181,9 @@ def izle(W, SONUC, tur, olcpid, log, sev):
     N = bazsay(W); ad = {'jc': 'JARVIS3 sıkıştırma', 'jd': 'JARVIS3 açma'}.get(tur) or \
         (f'VisionC -{tur[2:]} ' + ('sıkıştırma' if tur[1] == 'c' else 'açma'))
     t0 = time.time(); ornek = []; sonraki = t0 + 30
-    # bölge bölge maliyet profili, doğrudan results/profil/'e (iş yarıda kesilse de kalır): JARVIS3 için 5 sn'de bir okuma konumu +
+    # bölge bölge maliyet profili, doğrudan results/profile/'e (iş yarıda kesilse de kalır): JARVIS3 için 5 sn'de bir okuma konumu +
     # çıktı boyu; VisionC bunu kendi günlüğüne yazar, günlüğün kopyası dakikada bir buraya alınır
-    P = os.path.join(SONUC, 'profil'); os.makedirs(P, exist_ok=True); prof = None
+    P = os.path.join(SONUC, 'profile'); os.makedirs(P, exist_ok=True); prof = None
     if tur == 'jc':
         prof = open(os.path.join(P, 'jarvis3.csv'), 'w', buffering=1); prof.write('zaman_s,okunan_baz,yazilan_bayt\n')
     while canli(olcpid):
@@ -213,13 +213,13 @@ def izle(W, SONUC, tur, olcpid, log, sev):
             metin = bas + (f'%{tr(100 * x)} · {tr(r / 1e6, 3)} M baz/s · geçen {sure(now - t0)} · bu adım ~{sure(kalan)} daha '
                            f'(bitiş {saat(now + kalan)}) · bütün işler ~{saat(now + top)}' + ('' if kesin else ' (en erken)'))
         print(metin, flush=True)
-        with open(os.path.join(SONUC, 'ILERLEME.txt'), 'w') as f:
+        with open(os.path.join(SONUC, 'PROGRESS.txt'), 'w') as f:
             f.write('VisionC T2T kiti — ilerleme (dakikada bir güncellenir)\n' + metin + '\n\nAdımlar (kalan süre):\n')
             for a, s, kay in satirlar: f.write(f'  {a:<24} {"bitti" if kay == "bitti" else "~" + sure(s):>14}   {"" if kay == "bitti" else kay}\n')
             f.write(f'\nBu adımın bitişi: ~{saat(now + (kalan or 0))}' + ('' if kalan else ' (hız ölçülüyor)') +
                     f'\nKalan bütün işler arka arkaya koşulursa bitiş: ~{saat(now + top)}' + ('' if kesin else ' (bilinmeyen adımlar hariç)') +
                     '\nHız genom boyunca değişir (sentromer tekrarları, dolan tablolar); tahmin ilerledikçe oturur.\n')
-        with open(os.path.join(W, 'ilerleme_gunluk.txt'), 'a') as f: f.write(metin + '\n')
+        with open(os.path.join(W, 'progress_log.txt'), 'a') as f: f.write(metin + '\n')
 def kos(cmd, cwd, log, sn, tur, W, N, ad):
     lg = open(log, 'w'); t0 = time.time()
     p = subprocess.Popen(cmd, cwd=cwd, stdout=lg, stderr=subprocess.STDOUT)
@@ -284,8 +284,8 @@ def hiz(W, SONUC, sn, s, butce, J, V, jargs):
         rap.append(f'Bu makine JARVIS3\'te yayımlanan ölçümün makinesinden (i7-6700, 641 dk) ~{tr(YAYIN_J / tj, 2)} kat hızlı.')
         rap.append(f'Şimdi başlasa tahmini bitiş: ~{saat(time.time() + top)} (JARVIS3 açmasız ~{saat(time.time() + top - tj)}).')
     rap.append('\nNot: ilk dakikaların hızı. Genomun geri kalanında (sentromer tekrarları, dolan tablolar) değişebilir; ±%20-30')
-    rap.append('beklenir. Gerçek koşuda (START.bat) kit dakikada bir kalan süreyi yeniden hesaplar: results\\ILERLEME.txt.')
-    open(os.path.join(SONUC, 'HIZ_TAHMINI.txt'), 'w').write('\n'.join(rap) + '\n')
+    rap.append('beklenir. Gerçek koşuda (START.bat) kit dakikada bir kalan süreyi yeniden hesaplar: results\\PROGRESS.txt.')
+    open(os.path.join(SONUC, 'SPEED_ESTIMATE.txt'), 'w').write('\n'.join(rap) + '\n')
     print('\n'.join(rap[basta:]), flush=True)
 if __name__ == '__main__':
     a = sys.argv
@@ -327,7 +327,7 @@ adim_kur() {
         gcc -O2 -o "$V" "$KIT/visionc.c" 2>> "$W/visionc_derle.log" || hata "VisionC derlenemedi (bkz. $W/visionc_derle.log)"
     { echo "tarih: $(date '+%F %T')"; echo "JARVIS3: $JCOMMIT"; echo "VisionC: $("$V" 2>&1 | head -1)";
       echo "gcc: $(gcc --version | head -1)"; echo "cekirdek: $(uname -r)";
-      lscpu | grep -E 'Model name|^CPU\(s\)' || true; free -g | head -2; } > "$SONUC/makine.txt"
+      lscpu | grep -E 'Model name|^CPU\(s\)' || true; free -g | head -2; } > "$SONUC/machine.txt"
     isaretle kur
 }
 
@@ -371,17 +371,17 @@ adim_veri() {
     seqtk seq -U "$W/chm13v2.0.fa.gz" | tr -d -c "ACGT" > "$W/HS.seq" || hata "ön işleme"
     { echo "chm13v2.0.fa.gz sha256: $(sha256sum "$W/chm13v2.0.fa.gz" | cut -d' ' -f1)";
       echo "chm13v2.0.fa.gz bayt: $(stat -c %s "$W/chm13v2.0.fa.gz")";
-      echo "HS.seq baz: $(stat -c %s "$W/HS.seq")  (HumanGenome tablosu: 3117292120)"; } > "$SONUC/veri.txt"
+      echo "HS.seq baz: $(stat -c %s "$W/HS.seq")  (HumanGenome tablosu: 3117292120)"; } > "$SONUC/data.txt"
     log "veri: hazır, $(stat -c %s "$W/HS.seq") baz"
     isaretle veri
 }
 
 kromozomlar() {   # bölge bölge karşılaştırma için kromozom sınırları (HS.seq'teki ACGT sırasıyla); bir kez, hata olursa geçilir
-    [ -s "$SONUC/kromozomlar.txt" ] && return 0
+    [ -s "$SONUC/chromosomes.txt" ] && return 0
     [ -f "$W/chm13v2.0.fa.gz" ] || return 0
     seqtk comp "$W/chm13v2.0.fa.gz" | awk -v N="$(stat -c %s "$W/HS.seq")" 'BEGIN { OFS = "\t"; b = 0; print "kromozom", "baslangic", "baz" }
         { n = $3 + $4 + $5 + $6; print $1, b, n; b += n } END { if (b != N) print "UYARI: toplam " b " != HS.seq " N }' \
-        > "$SONUC/kromozomlar.txt.gecici" && mv -f "$SONUC/kromozomlar.txt.gecici" "$SONUC/kromozomlar.txt"
+        > "$SONUC/chromosomes.txt.gecici" && mv -f "$SONUC/chromosomes.txt.gecici" "$SONUC/chromosomes.txt"
 }
 
 adim_jarvis_c() {   # 3. iş
@@ -439,18 +439,18 @@ adim_hiz() {
     local butce="${VC_BUTCE:-}"
     if [ -z "$butce" ] && [ -f "$W/jarvis_c.txt" ]; then
         butce=$(( $(sed -n 's/.*tepe_kb=\([0-9]*\).*/\1/p' "$W/jarvis_c.txt") * 1024 )); fi
-    log "hız testi: iki araç T2T'de ~${VC_HIZ_SN:-150} sn koşturulup süre tahmin ediliyor (results/HIZ_TAHMINI.txt)"
+    log "hız testi: iki araç T2T'de ~${VC_HIZ_SN:-150} sn koşturulup süre tahmin ediliyor (results/SPEED_ESTIMATE.txt)"
     python3 "$W/izle.py" hiz "$W" "$SONUC" "${VC_HIZ_SN:-150}" "$s" "${butce:-13700000000}" "$J" "$V" -- "${JARGS[@]}" ||
         hata "hız testi"
-    log "hız testi bitti: $SONUC/HIZ_TAHMINI.txt"
-    cp -f "$W/gunluk.txt" "$SONUC/gunluk.txt" 2>/dev/null || true
+    log "hız testi bitti: $SONUC/SPEED_ESTIMATE.txt"
+    cp -f "$W/log.txt" "$SONUC/log.txt" 2>/dev/null || true
 }
 
 rapor() {
     python3 - "$W" "$SEVIYELER" "$SONUC" <<'EOF' || true
 import os, re, shutil, sys
-W, SEV, SONUC = sys.argv[1], sys.argv[2].split(), sys.argv[3]   # bölge bölge maliyet profilleri -> results/profil/
-P = os.path.join(SONUC, 'profil'); os.makedirs(P, exist_ok=True)
+W, SEV, SONUC = sys.argv[1], sys.argv[2].split(), sys.argv[3]   # bölge bölge maliyet profilleri -> results/profile/
+P = os.path.join(SONUC, 'profile'); os.makedirs(P, exist_ok=True)
 for d in [W] + sorted(os.path.join(W, x) for x in os.listdir(W) if x.startswith('onceki_')):
     for f in os.listdir(d):
         m = re.fullmatch(r'visionc(\d)_c\.log', f)
@@ -462,7 +462,7 @@ for d in [W] + sorted(os.path.join(W, x) for x in os.listdir(W) if x.startswith(
             with open(os.path.join(P, f'visionc_{sm.group(1)}_{m.group(1)}.csv'), 'w') as o:
                 o.write('baz,bayt\n'); o.writelines(f'{i},{b}\n' for b, i in satir)
 EOF
-    python3 - "$W" "$SEVIYELER" > "$SONUC/T2T_SONUC.txt" <<'EOF'
+    python3 - "$W" "$SEVIYELER" > "$SONUC/T2T_RESULT.txt" <<'EOF'
 import os, re, sys
 W, SEV = sys.argv[1], sys.argv[2].split()
 def oku(f):
@@ -515,8 +515,8 @@ for s in SEV:                                  # açma başka bir VisionC sürü
 tb = [t for t in (tablolar(s) for s in SEV) if t]
 if tb: print('VisionC tablo boyları (bit): ' + '; '.join(tb))
 EOF
-    cp -f "$W/gunluk.txt" "$SONUC/gunluk.txt" 2>/dev/null || true
-    cat "$SONUC/T2T_SONUC.txt"
+    cp -f "$W/log.txt" "$SONUC/log.txt" 2>/dev/null || true
+    cat "$SONUC/T2T_RESULT.txt"
 }
 
 case "${1:-hepsi}" in

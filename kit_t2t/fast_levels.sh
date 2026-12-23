@@ -13,7 +13,7 @@ if [ "${VC_YEREL:-0}" != 1 ]; then
     fi
 fi
 W="${VC_IS:-$HOME/visionc_t2t}"
-SONUC="$KIT/results"; CIKTI="$SONUC/T2T_HIZLI.txt"
+SONUC="$KIT/results"; CIKTI="$SONUC/T2T_FAST.txt"
 KAYNAK="$KIT/../src/visionc.c"
 V="$W/bin/visionc_hizli"
 [ -f "$W/HS.seq" ] || { echo "DURDU: $W/HS.seq yok. Önce SPEED_TEST.bat ya da kitin bir işi veriyi hazırlamalı."; exit 1; }

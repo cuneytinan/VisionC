@@ -28,9 +28,9 @@ SEVIYELER="${VC_SEVIYE:-0 1 2 3 4 5}"
 V="$W/bin/visionc"
 SRM=$(sed -n 's/^#define SURUM "\(.*\)".*/\1/p' "$KIT/visionc.c")   # ölçüm işaretleri sürüme bağlı: seviye numaraları sürümden sürüme değişebilir
 T2T_URL=https://s3-us-west-2.amazonaws.com/human-pangenomics/T2T/CHM13/assemblies/analysis_set/chm13v2.0.fa.gz
-CSV="$SONUC/seviye_tablosu.csv"
+CSV="$SONUC/level_table.csv"
 
-log() { echo "[$(date '+%F %T')] $*" | tee -a "$W/gunluk.txt"; cp -f "$W/gunluk.txt" "$SONUC/gunluk.txt" 2>/dev/null || true; }
+log() { echo "[$(date '+%F %T')] $*" | tee -a "$W/log.txt"; cp -f "$W/log.txt" "$SONUC/log.txt" 2>/dev/null || true; }
 hata() { log "HATA: $*"; exit 1; }
 bitti() { [ -f "$W/.bitti_$1" ]; }
 isaretle() { touch "$W/.bitti_$1"; }
@@ -64,7 +64,7 @@ adim_kur() {
     gcc -O3 -march=native -o "$V" "$KIT/visionc.c" -lm 2> "$W/derle.log" || gcc -O2 -o "$V" "$KIT/visionc.c" -lm 2>> "$W/derle.log" ||
         hata "VisionC derlenemedi (bkz. $W/derle.log)"
     { echo "tarih: $(date '+%F %T')"; echo "VisionC: $("$V" 2>&1 | head -1)"; echo "kaynak sha256: $(sha256sum "$KIT/visionc.c" | cut -d' ' -f1)";
-      echo "gcc: $(gcc --version | head -1)"; echo "cekirdek: $(uname -r)"; lscpu | grep -E 'Model name|^CPU\(s\)' || true; free -g | head -2; } > "$SONUC/makine.txt"
+      echo "gcc: $(gcc --version | head -1)"; echo "cekirdek: $(uname -r)"; lscpu | grep -E 'Model name|^CPU\(s\)' || true; free -g | head -2; } > "$SONUC/machine.txt"
     isaretle kur
 }
 
@@ -74,7 +74,7 @@ adim_veri() {
     bash "$PROJE/src/download_data.sh" "$W/veri" > "$W/veri_indir.log" 2>&1 || hata "download_data.sh (bkz. $W/veri_indir.log)"
     log "veri: sinek genomu ve DNAcorpus (src/download_extra_data.sh)"
     bash "$PROJE/src/download_extra_data.sh" "$W/veri_ek" > "$W/veri_ek.log" 2>&1 || hata "download_extra_data.sh (bkz. $W/veri_ek.log)"
-    cp -f "$W/veri_ek/KAYNAK.txt" "$SONUC/veri_ek_kaynak.txt"
+    cp -f "$W/veri_ek/KAYNAK.txt" "$SONUC/extra_data_source.txt"
     log "veri: ACGT akışlarına çevirme (src/prep.py)"
     python3 -I "$PROJE/src/prep.py" "$W/veri_ek/dm6.fa.gz" "$W/veri/sinek_dm6.seq" > /dev/null || hata "dm6 ön işleme"
     rm -rf "$W/veri_ek/derlem"; mkdir -p "$W/veri_ek/derlem"
@@ -87,7 +87,7 @@ adim_veri() {
         say=$((say + 1))
     done < <(find "$W/veri_ek/derlem" -type f -size +1k ! -iname '*.txt' ! -iname '*.md' ! -iname '*.pdf' ! -iname 'readme*' ! -iname 'license*' ! -name '.*' | sort)
     log "veri: DNAcorpus $say dosya"
-    { echo "# ACGT akışları (baz sayısı, sha256)"; for f in "$W"/veri/*.seq; do echo "$(basename "$f") $(stat -L -c %s "$f") $(sha256sum "$f" | cut -d' ' -f1)"; done; } > "$SONUC/veri.txt"
+    { echo "# ACGT akışları (baz sayısı, sha256)"; for f in "$W"/veri/*.seq; do echo "$(basename "$f") $(stat -L -c %s "$f") $(sha256sum "$f" | cut -d' ' -f1)"; done; } > "$SONUC/data.txt"
     isaretle veri
 }
 
@@ -113,7 +113,7 @@ kos() {
     [ "${VC_ACMA:-1}" = 0 ] && isim="${isim}_yalnizc"       # yalnız sıkıştırma: ayrı işaret (sonra tam ölçüm yapılabilsin)
     if bitti "o_$isim"; then return 0; fi
     local g="$W/veri/$ad.seq" c="$W/is/$isim.vc" r="$W/is/$isim.geri"
-    printf '%s · %s · %s · başladı %s\n' "$ad" "-$sv $*" "$((SIRA))/$TOPLAM" "$(date '+%H:%M')" > "$SONUC/ILERLEME.txt"
+    printf '%s · %s · %s · başladı %s\n' "$ad" "-$sv $*" "$((SIRA))/$TOPLAM" "$(date '+%H:%M')" > "$SONUC/PROGRESS.txt"
     local dc=ok
     olc "$W/is/$isim.c.txt" "$V" c -q -"$sv" "$@" "$g" "$c" 2> "$W/is/$isim.c.log" || dc="sikistirma_hatasi"
     local bayt=- acs=- ackb=- dog=-
@@ -171,7 +171,7 @@ adim_olc() {
 
 rapor() {
     [ -f "$CSV" ] || return 0
-    python3 - "$CSV" "$SONUC/SEVIYE_TABLOSU.txt" "$SONUC/makine.txt" "$SRM" <<'EOF'
+    python3 - "$CSV" "$SONUC/LEVEL_TABLE.txt" "$SONUC/machine.txt" "$SRM" <<'EOF'
 import csv, sys
 rows = [r for r in csv.DictReader(open(sys.argv[1])) if r['surum'] == sys.argv[4]]   # yalnız bu sürümün satırları (csv hepsini tutar)
 mak = open(sys.argv[3]).read().strip().splitlines() if sys.argv[3] else []
@@ -199,5 +199,5 @@ adim_veri
 log "ölçüm başladı (seviyeler: $SEVIYELER)"
 adim_olc
 rapor
-log "HEPSİ BİTTİ: sonuçlar $SONUC/SEVIYE_TABLOSU.txt ve seviye_tablosu.csv"
-echo "bitti" > "$SONUC/ILERLEME.txt"
+log "HEPSİ BİTTİ: sonuçlar $SONUC/LEVEL_TABLE.txt ve level_table.csv"
+echo "bitti" > "$SONUC/PROGRESS.txt"

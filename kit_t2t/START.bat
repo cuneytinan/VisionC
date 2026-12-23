@@ -22,7 +22,7 @@ if not exist "%USERPROFILE%\.wslconfig" (
 )
 echo Dagitim: %D%   Is: %ADIM%
 echo Bu pencereyi KAPATMAYIN, bilgisayar uykuya gecmesin.
-echo Sonuclar: %~dp0results\T2T_SONUC.txt  ^(ilerleme: results\ILERLEME.txt, hiz testi: results\HIZ_TAHMINI.txt^)
+echo Sonuclar: %~dp0results\T2T_RESULT.txt  ^(ilerleme: results\PROGRESS.txt, hiz testi: results\SPEED_ESTIMATE.txt^)
 wsl -d %D% --cd "%~dp0." bash t2t.sh %ADIM%
 echo.
 echo Betik bitti ya da durdu. Tekrar calistirirsaniz biten adimlari atlar.

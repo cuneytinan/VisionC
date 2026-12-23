@@ -16,7 +16,7 @@ echo   1) -M 13700000000 (13,7 GB butce; dogrudan tohum dizini kapali): yaklasik
 echo   2) -M'siz (0.17'den beri dogrudan tohum dizini acik, ~11,3 GiB; dosya 1'den kucuk): yaklasik 11 saat
 echo Her olcum: sikistir + ac + ozgun diziyle karsilastir. WSL'de ~13 GB bellek kullanir.
 echo Bu pencereyi KAPATMAYIN, bilgisayar uykuya gecmesin (sarjda, uyku kapali).
-echo Ilerleme: %~dp0results\ILERLEME.txt   Sonuc: %~dp0results\SEVIYE_TABLOSU.txt
+echo Ilerleme: %~dp0results\PROGRESS.txt   Sonuc: %~dp0results\LEVEL_TABLE.txt
 wsl -d %D% --cd "%~dp0." env VC_VERI=t2t VC_SEVIYE=5 VC_BELLEK=0 VC_T2T_M=13700000000 bash level_table.sh
 echo.
 echo Betik bitti ya da durdu. Tekrar calistirirsaniz biten olcumleri atlar.

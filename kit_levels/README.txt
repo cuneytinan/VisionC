@@ -14,8 +14,8 @@ Başlatma: LEVEL_TABLE.bat'a çift tıklayın. Kesilirse yeniden başlatın: bit
 Süre: yaklaşık 23 saat (bütün genom ~18 saat: seviye 4 ~6 saat, seviye 5 ~11 saat ve ~11 GB bellek; 0.18 ölçümüne göre). Bilgisayar şarjda olsun, uyku kapalı olsun.
 Ölçüm sırasında ağır iş yapmayın; açık tarayıcı sekmeleri sorun değil (süreler yaklaşık kabul edilir, bayt sayıları etkilenmez).
 
-Sonuç: results/SEVIYE_TABLOSU.txt (okunur tablo), results/seviye_tablosu.csv (bütün satırlar), results/makine.txt, results/veri.txt,
-       results/gunluk.txt. İlerleme: results/ILERLEME.txt.
+Sonuç: results/LEVEL_TABLE.txt (okunur tablo), results/level_table.csv (bütün satırlar), results/machine.txt, results/data.txt,
+       results/log.txt. İlerleme: results/PROGRESS.txt.
 
 Ortam değişkenleri (isteğe bağlı): VC_SEVIYE="0 1 2 3 4 5", VC_T2T=0 (bütün genomu atla), VC_BELLEK=0 (ızgarayı atla),
 VC_VERI="mito ecoli" (yalnız bu veriler), VC_TABLO_IS=çalışma klasörü (varsayılan ~/visionc_tablo; ~25 GB boş yer gerekir).
@@ -28,4 +28,4 @@ Bu yüzden iki dosya farklıdır, -M'siz olan küçüktür (her ölçüm yaklaş
 Her ölçüm sıkıştır + aç + özgün diziyle karşılaştır. WSL'de ~11-13 GB bellek kullanır (.wslconfig sınırı en az 16 GB).
 Not: -M'de G ve M ikili birimlerdir (13.7G = 13,7 x 2^30 bayt = 14,7 GB); 13,7 GB için bayt olarak yazın.
 Ölçüm işaretleri sürüme bağlıdır: kit yeni bir VisionC sürümüyle önceki ölçümleri atlamaz, sonuç tablosu yalnız
-o sürümün satırlarını gösterir (seviye_tablosu.csv hepsini tutar).
+o sürümün satırlarını gösterir (level_table.csv hepsini tutar).

@@ -6,7 +6,7 @@ dizi, paketli kopyası ve bütün tablolar (VisionC planı yazdırır; gerçek t
 Gereken: Windows + WSL2, 32 GB RAM (JARVIS3 Run56 ~13,7 GB kullanır), C: sürücüsünde 12 GB boş yer.
 
 0) Önce istersen SPEED_TEST.bat (ilk sefer ~15-25 dk: kurulum + ~1 GB indirme + ön işleme + iki araç
-   T2T'de 2,5'er dk). Bu makinede bütün kitin kaç saat süreceğini results\HIZ_TAHMINI.txt'ye yazar.
+   T2T'de 2,5'er dk). Bu makinede bütün kitin kaç saat süreceğini results\SPEED_ESTIMATE.txt'ye yazar.
    Kurulum, indirme ve ön işleme saklanır; ardından START.bat bunları tekrar yapmaz.
 1) İşler ayrı ayrı (önerilen sıra; her biri bitince pencere durur, sonrakine sen karar verirsin):
      1_VISIONC_COMPRESS.bat   VisionC -7 ile sıkıştırma
@@ -31,7 +31,7 @@ Gereken: Windows + WSL2, 32 GB RAM (JARVIS3 Run56 ~13,7 GB kullanır), C: sürü
      JARVIS3 sıkıştırma             ~7 saat (aynı dizüstünde 6 sa 53 dk ölçüldü; yayımlanan: 641 dk, i7-6700)
      JARVIS3 açma                   ~7 saat
    Uzun adımlarda dakikada bir ilerleme satırı çıkar: yüzde, hız, adımın kalan süresi ve bitiş saati, kalan
-   bütün işlerin tahmini bitişi (aynısı results\ILERLEME.txt'de). Her adım bitince sonuç dosyası güncellenir; istediğin yerde durdurabilirsin.
+   bütün işlerin tahmini bitişi (aynısı results\PROGRESS.txt'de). Her adım bitince sonuç dosyası güncellenir; istediğin yerde durdurabilirsin.
    En yüksek oran seviyesi (-9) de istenirse Ubuntu'da:  VC_SEVIYE="7 9" bash t2t.sh hepsi  (seviyeler 0-9)
    (-9 her yönde -7'nin ~2 katı sürer; T2T parçasında kazancı yalnız %0,06 ölçüldü.)
 3) Pencereyi kapatma; bilgisayar uykuya geçmesin (Ayarlar > Sistem > Güç > Uyku: Hiçbir zaman).
@@ -41,17 +41,17 @@ Gereken: Windows + WSL2, 32 GB RAM (JARVIS3 Run56 ~13,7 GB kullanır), C: sürü
    koşar (raporda önceki sürümün satırı da durur). JARVIS3 ve veri adımları korunur.
 
 Hızlı seviyeler (-1, -2): FAST_LEVELS.bat, kitin hazırladığı diziyi VisionC'nin hızlı seviyeleriyle sıkıştırır, açar,
-karşılaştırır ve büyük girdi için birkaç dizin ayarını dener (yaklaşık 30-45 dk); sonuç results\T2T_HIZLI.txt.
+karşılaştırır ve büyük girdi için birkaç dizin ayarını dener (yaklaşık 30-45 dk); sonuç results\T2T_FAST.txt.
 Bunun için src\visionc.c'yi ayrı bir ikili olarak derler; kitin kendi ikilisine ve işlerine dokunmaz. Kitin bir işi
 koşarken çalışmaz: önce o iş bitmeli.
 
 Güvenlik: kit yalnız bu bilgisayarın WSL'inde çalışır; başta "Çalıştığı yer: <bilgisayar adı>" yazar. SSH ile bağlı
 olunan uzak bir makinede (WSL değilse ya da SSH bağlantısı içindeyse) çalışmaz, durur.
 
-Sonuçlar: bu klasörde results\T2T_SONUC.txt (her büyük adımdan sonra güncellenir).
-Bölge bölge maliyet: results\profil\ (VisionC: binde bir noktada o ana dek yazılan bayt; JARVIS3: 5 saniyede bir okuma
-konumu ve çıktı boyu) ve results\kromozomlar.txt (kromozom sınırları). İki aracın genomun hangi bölgesinde ayrıştığını gösterir.
-İlerleme: results\ILERLEME.txt (dakikada bir), günlük: results\gunluk.txt.
+Sonuçlar: bu klasörde results\T2T_RESULT.txt (her büyük adımdan sonra güncellenir).
+Bölge bölge maliyet: results\profile\ (VisionC: binde bir noktada o ana dek yazılan bayt; JARVIS3: 5 saniyede bir okuma
+konumu ve çıktı boyu) ve results\chromosomes.txt (kromozom sınırları). İki aracın genomun hangi bölgesinde ayrıştığını gösterir.
+İlerleme: results\PROGRESS.txt (dakikada bir), günlük: results\log.txt.
 PowerShell'den: bu klasörde  .\1_VISIONC_COMPRESS.bat  (ya da .\SPEED_TEST.bat, .\START.bat)
 Ubuntu (WSL) içinden: cd /mnt/c/Users/<kullanıcı>/Downloads/VisionC/kit_t2t  ve  bash t2t.sh vc_c
    (işler: vc_c, vc_d, jarvis_c, jarvis_d; sikistir = vc_c + jarvis_c; hepsi; hiz)

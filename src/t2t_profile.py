@@ -3,9 +3,9 @@
 
 Kullanım: python3 src/t2t_profile.py [kit_t2t/results] [--pencere 10]     (pencere: M baz)
 
-Okunanlar (kit 6 yazar): profil/visionc*_c.log ya da profil/visionc_<sürüm>_<seviye>.csv  (VisionC: baz, o ana dek yazılan bayt)
-                         profil/jarvis3.csv  (JARVIS3: 5 sn'de bir okuma konumu ve çıktı boyu)
-                         kromozomlar.txt     (kromozom, başlangıç, baz)
+Okunanlar (kit 6 yazar): profile/visionc*_c.log ya da profile/visionc_<sürüm>_<seviye>.csv  (VisionC: baz, o ana dek yazılan bayt)
+                         profile/jarvis3.csv  (JARVIS3: 5 sn'de bir okuma konumu ve çıktı boyu)
+                         chromosomes.txt     (kromozom, başlangıç, baz)
 Çıktı: kromozom başına bayt ve bit/baz (iki araç ve fark), ardından farkın en büyük olduğu pencereler.
 Not: JARVIS3 girdiyi tamponla okur ve çıktıyı tamponla yazar; konum hatası ~100 bin baz, kromozom ölçeğinde önemsiz.
 Ön işleme başlık harflerini de aldığı için (kromozom başına 2 baz) sınırlar birkaç on baz kayıktır.
@@ -45,7 +45,8 @@ def main():
     pen = 10
     if '--pencere' in sys.argv:
         pen = float(sys.argv[sys.argv.index('--pencere') + 1])
-    P = os.path.join(d, 'profil')
+    P = os.path.join(d, 'profile')
+    if not os.path.isdir(P): P = os.path.join(d, 'profil')      # 0.18 öncesi kit çıktıları
     araclar = {}
     dosyalar = sorted(os.listdir(P))
     csv_var = any(re.fullmatch(r'visionc_.*\.csv', f) for f in dosyalar)      # iş bitince kit günlükten csv çıkarır; varsa o okunur
@@ -64,7 +65,8 @@ def main():
         return 1
     adlar = sorted(araclar, key=lambda k: k == 'JARVIS3')      # VisionC önce: fark = VisionC - JARVIS3
     krom = []
-    kp = os.path.join(d, 'kromozomlar.txt')
+    kp = os.path.join(d, 'chromosomes.txt')
+    if not os.path.exists(kp): kp = os.path.join(d, 'kromozomlar.txt')   # 0.18 öncesi kit çıktıları
     if os.path.exists(kp):
         for l in open(kp).read().split('\n')[1:]:
             s = l.split('\t')

@@ -12,8 +12,8 @@ for %%d in (Ubuntu Ubuntu-24.04 Ubuntu-22.04 Ubuntu-20.04) do (
 if not defined D goto wslyok
 echo Dagitim: %D%
 echo Bu pencereyi KAPATMAYIN, bilgisayar uykuya gecmesin (sarjda, uyku kapali).
-echo Sure: yaklasik 23 saat. Ilerleme: %~dp0results\ILERLEME.txt
-echo Sonuc: %~dp0results\SEVIYE_TABLOSU.txt
+echo Sure: yaklasik 23 saat. Ilerleme: %~dp0results\PROGRESS.txt
+echo Sonuc: %~dp0results\LEVEL_TABLE.txt
 wsl -d %D% --cd "%~dp0." bash level_table.sh
 echo.
 echo Betik bitti ya da durdu. Tekrar calistirirsaniz biten olcumleri atlar.
