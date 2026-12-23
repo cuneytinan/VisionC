@@ -2,9 +2,6 @@
 
 **English** · [Türkçe](#visionc-türkçe)
 
-> **Note (22 December 2026):** part of the 0.17 whole-genome measurement (levels `-4` … `-0`) is still running. Rows marked
-> "measuring" show the earlier 0.15.2/0.16 numbers for now and will be updated soon.
-
 [Measurements](#measurements-on-our-machine) · [Comparison](#comparison-with-other-tools) · [Build and usage](#build-and-usage) · [How it works](#how-it-works) · [Verification](#verification) · [Whole-genome record](#whole-genome-record-visionc-with-a-neural-network)
 
 A lossless DNA compressor. One C file, no dependencies, no floating point.
@@ -15,34 +12,33 @@ A lossless DNA compressor. One C file, no dependencies, no floating point.
   big-endian s390x, 32-bit x86 and ARM) the same input gives a **byte-identical file**. A file compressed on one machine
   opens on another.
 - Six levels, from `-0` (2 bits per base without pattern search, at disk speed) to `-5` (best ratio). The default `-2`
-  brings the whole human genome to 1.458 bits/base in about 6 minutes with 1.5 GiB of memory; `-5` reaches 1.367 bits/base with
-  11.3 GiB: 1.22% smaller than JARVIS3's file on the same machine, in 337 minutes instead of 413.
+  brings the whole human genome to 1.458 bits/base in about 7 minutes with 1.5 GiB of memory, `-3` to 1.413 bits/base in about
+  14 minutes; `-5` reaches 1.367 bits/base with 11.3 GiB: 1.22% smaller than JARVIS3's file on the same machine, in 337 minutes
+  instead of 413.
 - Recognizes protein-coding sequence (codon model): it tracks the reading frame and the strand. Bacterial genomes shrink by
   2.4–3.3%; no effect on human DNA.
-- Version: **0.17**.
+- Version: **0.18**.
 
 ## Measurements on our machine
 
 All measurements on one machine: an HP Victus laptop, AMD Ryzen 7 8845HS (8 cores, 16 threads), 32 GB RAM;
 WSL2 on Windows (Ubuntu, 23 GB of memory given to WSL), gcc 15.2.0 (`-O3 -march=native`). VisionC runs on a single thread.
-Every row: compress, decompress, compare byte for byte with the original; all identical. Kit in `kit_tablo/`, raw rows in
-`sonuclar/seviye_tablosu_v017.csv`.
+Every row: compress, decompress, compare byte for byte with the original; all identical. Kit in `kit_levels/`, raw rows in
+`results/level_table_v018.csv`.
 
 **Whole human genome** (T2T-CHM13 v2.0, 3,117,292,120 bases):
 
 | Level | Bytes | bits/base | Compression | Decompression | Peak memory |
 |---|---|---|---|---|---|
-| `-0` (2 bits, no pattern search) ¹ | 779,323,069 | 2.0000 | 11 s | 10 s | 0.7 GiB |
-| `-1` ¹ | 636,067,490 | 1.6324 | 2.4 min | 2.7 min | 0.8 GiB |
-| **`-2` (default)** ¹ | **568,136,179** | **1.4580** | **6.4 min** | **6.9 min** | **1.5 GiB** |
-| `-3` (measuring) ² | 557,333,579 | 1.4303 | 86 min | 82 min | 3.3 GiB |
-| `-4` (measuring) ² | 548,239,825 | 1.4070 | 183 min | 195 min | 3.5 GiB |
+| `-0` (2 bits, no pattern search) | 779,323,069 | 2.0000 | 11 s | 9 s | 0.7 GiB |
+| `-1` | 636,067,490 | 1.6324 | 2.5 min | 2.6 min | 0.8 GiB |
+| **`-2` (default)** | **568,136,179** | **1.4580** | **6.7 min** | **6.9 min** | **1.5 GiB** |
+| `-3` | 550,706,116 | 1.4133 | 14.3 min | 14.9 min | 1.7 GiB |
+| `-4` | 541,699,580 | 1.3902 | 175.4 min | 173.5 min | 3.5 GiB |
 | **`-5`** | **532,563,940** | **1.3667** | **336.6 min** | **336.0 min** | **11.3 GiB** |
 
-The `-5` row is 0.17, measured with nothing else running on the machine. ¹ 0.17 writes the same files as 0.16 and 0.15.2
-at these levels; the numbers are the 0.15.2 measurement (a browser was open on the machine), the 0.17 run is in progress.
-² 0.16 numbers (0.15.2 measurement); 0.17 is being measured now (on the other datasets it is 0.4–0.5% smaller at these
-levels, see below). This table will be updated soon.
+All rows were measured with nothing else running on the machine. `-0`, `-1`, `-2`, `-4` and `-5` write the same files as
+0.17; the `-5` row was measured with 0.17.
 
 **Ratio per level on other data** (bits/base; file sizes do not depend on the machine):
 
@@ -51,33 +47,34 @@ levels, see below). This table will be updated soon.
 | `-0` | 2.0091 | 2.0001 | 2.0000 | 2.0000 | 2.0000 |
 | `-1` | 1.9409 | 1.9343 | 1.7373 | 1.7816 | 1.8000 |
 | `-2` | 1.9356 | 1.8888 | 1.5538 | 1.6507 | 1.5986 |
-| `-3` | 1.9329 | 1.8074 | 1.5179 | 1.6205 | 1.5895 |
+| `-3` | 1.9037 | 1.8169 | 1.5258 | 1.6246 | 1.5878 |
 | `-4` | 1.9323 | 1.8057 | 1.5026 | 1.6034 | 1.5699 |
 | `-5` | 1.9125 | 1.8048 | 1.5004 | 1.5999 | 1.5682 |
 
 Time and memory on chromosome 21 (compression / decompression / peak memory): `-0` 0.1 s / 0.1 s / 11 MB · `-1` 2.0 s /
-2.2 s / 42 MB · `-2` 4.7 s / 5.0 s / 116 MB · `-3` 52 s / 54 s / 161 MB · `-4` 105 s / 122 s / 621 MB · `-5` 175 s / 168 s /
-749 MB. Decompression takes about as long as compression.
+2.2 s / 42 MB · `-2` 4.7 s / 5.0 s / 116 MB · `-3` 8.5 s / 8.7 s / 310 MB · `-4` 105 s / 122 s / 621 MB · `-5` 175 s /
+168 s / 749 MB. Decompression takes about as long as compression.
 
-The table covers 32 datasets: our own set, the 17 sequences of DNAcorpus, the fly genome and the whole human genome. It was
-measured side by side with 0.16 on the same machine over the same days. At no level and on no dataset is a 0.17 file larger
-than the 0.16 one; `-0`, `-1`, `-2` and sequences shorter than 2^20 bases are byte-identical. Median over the 23 datasets
-longer than 1 M bases: file `-3` −0.52%, `-4` −0.41%, `-5` −0.41% (whole genome `-5` −1.83%); compression time −4.5%, −1.2%,
-−10.3% respectively; memory unchanged. Times vary from dataset to dataset (single measurements). The older table (0.15.2):
-`sonuclar/seviye_tablosu_v0152.txt`.
+The table covers 32 datasets: our own set, the 17 sequences of DNAcorpus, the fly genome and the whole human genome. The new
+`-3` was measured on all of them in the same run as `-2`: over the 24 datasets longer than 1 M bases its file is 2.2% smaller
+than `-2`'s (median; 0.45–4.5%) in 1.95× the time (median; 1.6–2.4×). `-4` is another 1.1% smaller (median; 0.25–2.3%) in
+about 11× the time of `-3`. `-0`, `-1`, `-2`, `-4` and `-5` write the same files as 0.17, which was measured side by side
+with 0.16 (no 0.17 file larger than the 0.16 one). Times vary from dataset to dataset (single measurements). Older tables:
+`results/level_table_v017.txt`, `results/level_table_v0152.txt`.
 
 **Which level?**
-- **Very small files** (≲120 KB: viruses, mitochondria, phages, plasmids): the levels are within 1.3–3.9% of each other;
-  all take under a second; `-5` gives the smallest file.
-- **Bacteria and archaea** (genomes longer than 1 M bases): `-3` (codon model) is 3.8–4.7% smaller than `-2`, in a few
-  seconds. `-4` adds only 0.05–0.24%, `-5` less than 0.1% on top of that.
+- **Very small files** (≲120 KB: viruses, mitochondria, phages, plasmids): the levels are within a few percent of each other
+  and all take under a second; `-3` or `-5` gives the smallest file (on these files `-4` can be larger than `-3`).
+- **Bacteria and archaea** (genomes longer than 1 M bases): `-3` (with the codon model) is 3.2–4.5% smaller than `-2` in about
+  twice the time. `-4` adds 0.25–0.7% at 8–13× the time of `-3`; `-5` changes less than 0.1%.
 - **Eukaryotic chromosomes and genomes:** `-2` is clearly smaller than `-1` (7.7–10.6% in human, ~2.5× the time). `-3` takes
-  human another 2.2–2.4% down but needs ~11× the time; `-4` another 1.0–1.8% (~2× the time); `-5` adds 0.1–0.5% on
-  chromosomes (~1.6× the time); on the whole genome `-5` has the largest lead (0.17 numbers for `-4` are being measured).
-- **Why `-2` is the default:** within minutes and with little memory, a file 8–11% smaller than `-1`; going from `-2` to `-3`
-  costs more than ten times the time (two separate cores: the fast core and the main model).
-- **Memory (`-M`):** at chromosome size the default tables are close to saturation: on chromosome 21, `-M 4G` makes `-3`
-  0.26% and `-4` 0.05% smaller while using 5–19× the memory (0.15.2 measurement). On sequences longer than 268 M bases a
+  human another 1.8–1.9% down on chromosomes and 3.1% on the whole genome, in about twice the time; `-4` another 1.5–1.6%
+  (10–14× the time of `-3`); `-5` adds 0.1–0.3% on chromosomes (~1.6× the time) and 1.7% on the whole genome.
+- **Why `-2` is the default:** within minutes and with little memory, a file 8–11% smaller than `-1`. `-3` is the next step:
+  about twice the time and, on large data, about twice the memory. From `-3` to the main model (`-4`) the time grows 8–14-fold
+  (12× on the whole genome).
+- **Memory (`-M`):** at chromosome size the default tables are close to saturation: on chromosome 21, `-M 4G` makes `-4` only
+  0.05% smaller while using several times the memory (0.15.2 measurement). On sequences longer than 268 M bases a
   budget is set automatically ([Build and usage](#build-and-usage)).
 
 ## Comparison with other tools
@@ -94,29 +91,29 @@ release of that date and the same preprocessing, and reproduced its published re
 
 | Tool and level | Bytes | bits/base | Compression | Peak memory |
 |---|---|---|---|---|
-| VisionC `-2` | 568,136,179 | 1.4580 | 6.4 min | 1.5 GiB |
-| VisionC `-3` (0.16; 0.17 being measured) | 557,333,579 | 1.4303 | 86 min | 3.3 GiB |
-| VisionC `-4` (0.16; 0.17 being measured) | 548,239,825 | 1.4070 | 183 min | 3.5 GiB |
+| VisionC `-2` | 568,136,179 | 1.4580 | 6.7 min | 1.5 GiB |
+| VisionC `-3` | 550,706,116 | 1.4133 | 14.3 min | 1.7 GiB |
+| VisionC `-4` | 541,699,580 | 1.3902 | 175 min | 3.5 GiB |
 | JARVIS3 (Run56 setting; published 539,129,963 bytes) | 539,137,262 | 1.3836 | 413 min | 13.8 GiB |
 | **VisionC `-5`** | **532,563,940** | **1.3667** | **337 min** | **11.3 GiB** |
 
-- **Closest level, `-5`:** in time and memory JARVIS3 sits between `-4` and `-5`. The `-5` file is 1.22% smaller than
+- **Closest level, `-5`:** in file size JARVIS3 sits between `-4` and `-5`; it takes more time and memory than `-5`. The `-5` file is 1.22% smaller than
   JARVIS3's, compression takes 18% less time and 18% less memory. It is 1.04% smaller than the best entry in the HumanGenome
   table (538,155,679 bytes).
-- **Fast end:** the `-2` file is 5.4% larger than JARVIS3's, in ~1/65 of the time and with a ninth of the memory.
+- **Fast end:** the `-2` file is 5.4% larger than JARVIS3's, in ~1/60 of the time and with a ninth of the memory; the `-3`
+  file is 2.1% larger, in ~1/29 of the time and with an eighth of the memory.
 - JARVIS3 was measured on a different day with a browser open, so its times are approximate. Byte counts do not depend on
   the machine.
 - The `-5` of 0.16 gave 542,468,480 bytes (10.5 GiB, 358 min). The gain of 0.17 comes from how repeat candidates are chosen
   ([How it works](#how-it-works)). The difference to JARVIS3 is spread evenly over the chromosomes (0.13 measurement,
-  `sonuclar/t2t_kit_sonuc.txt`).
+  `results/t2t_kit_result.txt`).
 
 ### Chromosome 21, all tools in the same run
 
 Human chromosome 21 (38 M bases). All tools were measured on the same machine in the same run: a 2-core virtual machine with
-nothing else running, 15 December 2026. VisionC's file sizes are those of 0.17 (from the level table; byte counts do not
-depend on the machine); time and memory are those of 0.16 in that run: in 0.17 memory is the same, and on the laptop `-3`
-takes the same time, `-4` 16% and `-5` 10% less. Rows are sorted by file size so that the closest levels sit next to each
-other; the VisionC rows were decompressed and compared with the original:
+nothing else running, 15 December 2026. VisionC's file sizes are those of 0.18 (from the level table; byte counts do not
+depend on the machine); time and memory are those of 0.16 in that run (0.18 uses the same memory). Rows are sorted by file
+size so that the closest levels sit next to each other; the VisionC rows were decompressed and compared with the original:
 
 | Tool and level | Bytes | bits/base | Compression | Memory |
 |---|---|---|---|---|
@@ -125,25 +122,27 @@ other; the VisionC rows were decompressed and compared with the original:
 | JARVIS3 -l 16 | 7,776,574 | 1.6355 | 12.1 s | 206 MB |
 | JARVIS3 -l 26 | 7,425,925 | 1.5618 | 43.6 s | 3,960 MB |
 | **VisionC `-2` (default)** | **7,387,885** | **1.5538** | **6.3 s** | **117 MB** |
+| VisionC `-3` ¹ | 7,254,945 | 1.5258 | — | 310 MB |
 | JARVIS3 -l 33 | 7,228,868 | 1.5203 | 155 s | 1,294 MB |
-| VisionC `-3` | 7,217,345 | 1.5179 | 69 s | 162 MB |
 | JARVIS3 -l 36 (its best level) | 7,208,796 | 1.5161 | 456 s | 5,338 MB |
 | VisionC `-4` | 7,144,494 | 1.5026 | 161 s | 621 MB |
 | **VisionC `-5`** | **7,133,955** | **1.5004** | **258 s** | **749 MB** |
 
 - **`-2` ↔ JARVIS3 -l 26:** the `-2` file is 0.5% smaller; ~7× faster, ~34× less memory. 5.0% smaller than -l 16.
-- **`-3` ↔ JARVIS3 -l 33:** the `-3` file is 0.16% smaller; ~2× faster, ~8× less memory.
+- **`-3` ↔ JARVIS3 -l 33:** the `-3` file is 0.36% larger; in that run -l 33 took ~25× the time of `-2`, `-3` takes about
+  twice. ¹ `-3` (0.18) was not in that run; on the laptop it took 1.85× the time of `-2` on this chromosome (8.5 s against
+  4.6 s); its memory is from the laptop.
 - **`-4` / `-5` ↔ JARVIS3 -l 36:** `-4` is 0.89% and `-5` 1.04% smaller; `-5` is ~1.8× faster with ~7× less memory.
 - Other tools in the same run (bits/base, compression time): GeCo3 -l 8 1.5806 (92 s); NAF --level 22 1.7755 (32 s); zstd
   -19 1.7752 (57 s); xz -9e 1.7757 (66 s); bzip2 -9 2.0590 (3.1 s). The memory of `-0` and `-1` comes from the level table
   (at such small values the comparison script shows its own ~89 MB baseline). Times vary by ±10% from run to run.
-- Raw rows: `sonuclar/kiyas.csv` (with the level names of that run: today's `-4` is `-5` there, `-5` is `-6`); Pareto page:
-  `sonuclar/pareto.html`.
+- Raw rows: `results/comparison.csv` (with the level names of that run: today's `-4` is `-5` there, `-5` is `-6`); Pareto page:
+  `results/pareto.html`.
 
 ### Special comparisons
 
-**Development data** (VisionC `-5`; the JARVIS3 column is its best level we measured; on sequences shorter than 2^20 bases
-0.16 and 0.17 give the same file):
+**Development data** (VisionC `-5`, the same file in 0.17 and 0.18; the JARVIS3 column is its best level we measured; on
+sequences shorter than 2^20 bases 0.16 and 0.17 give the same file):
 
 | Data | VisionC 0.16 bits/base | VisionC 0.17 bits/base | JARVIS3 bits/base |
 |---|---|---|---|
@@ -171,7 +170,7 @@ and human chromosomes):
 
 The gain follows gene density: 2.4–3.3% in bacteria, about 1% in the virus and the plasmid, 0.4% in yeast; zero in the plant
 and human chromosomes. All decompressed and compared with the original. Data: nf-core/test-datasets (pinned commit); raw rows
-`sonuclar/v014_olcum.txt`. In 0.17 the `-5` file of the four datasets longer than 2^20 bases shrank further (independently of
+`results/v014_measurement.txt`. In 0.17 the `-5` file of the four datasets longer than 2^20 bases shrank further (independently of
 the codon model): *B. fragilis* 1,205,626, *H. influenzae* 416,128, kiwi 1,360,729, human chr22 6,774,428 bytes.
 
 **External test (mouse chr19, 58 M bases).** Never used during development; measured once with VisionC 0.10.1 (level names
@@ -189,20 +188,20 @@ are that release's: -7 corresponds to today's -5, -9 was that release's largest 
 
 The FASTA file of the same chromosome (62,648,412 bytes; 3.2 M N, 39% of the bases soft-masked) goes down to 11,955,739 bytes
 with VisionC 0.10.1 -7 and comes back byte for byte. The VisionC times were measured on a 2-core machine with another run
-beside it (approximate); JARVIS3 -l 36 ran alone. The same data in the level table (0.17): `-2` 12,013,041 bytes (1.6507
-bits/base; 4.1% smaller than JARVIS3 -l 16), `-4` 11,668,830 (1.6034; 0.65% smaller than JARVIS3 -l 36), `-5` 11,643,265
-(1.5999; 0.87% smaller).
+beside it (approximate); JARVIS3 -l 36 ran alone. The same data in the level table (0.18): `-2` 12,013,041 bytes (1.6507
+bits/base; 4.1% smaller than JARVIS3 -l 16), `-3` 11,823,352 (1.6246), `-4` 11,668,830 (1.6034; 0.65% smaller than JARVIS3
+-l 36), `-5` 11,643,265 (1.5999; 0.87% smaller).
 
 **Whole genome as FASTA.** `-0` packs the 3.16 GB FASTA file of the whole genome into 804,464,920 bytes in 11 seconds (2.065
 bits/base: 779 MB of bases + 25 MB of mask, N runs and headers stored raw) and unpacks it byte for byte in 13 seconds.
 
-Raw measurements: `sonuclar/` (`seviye_tablosu_v017.txt`, `kiyas.csv`, `pareto.html`, `dis_test_mm_chr19.txt`,
-`t2t_ilk_olcum.txt`, `t2t_kit_sonuc.txt`, `seviye0_olcum.txt`, `seviye12_olcum.txt`, `v013_olcum.txt`, `v014_olcum.txt`).
+Raw measurements: `results/` (`level_table_v018.txt`, `level_table_v017.txt`, `comparison.csv`, `pareto.html`, `external_test_mm_chr19.txt`,
+`t2t_first_measurement.txt`, `t2t_kit_result.txt`, `level0_measurement.txt`, `levels12_measurement.txt`, `v013_measurement.txt`, `v014_measurement.txt`).
 
 ## Build and usage
 
 ```
-gcc -O3 -march=native -o visionc kod/visionc.c
+gcc -O3 -march=native -o visionc src/visionc.c
 ```
 
 clang works too. `-march=native` is only for speed; the output file does not depend on build options. Tested on Linux
@@ -216,14 +215,14 @@ visionc d output.vc restored            decompress (stops with an error and writ
 
 | Option | Meaning |
 |---|---|
-| `-0` … `-5` | Speed/ratio level, default `-2`. `-0` 2 bits per base without pattern search, at disk speed (N, mask and headers kept); `-1` fast core, context models only; `-2` default: fast core + repeat pointers; `-3` light setting of the main model, codon model included; `-4` medium setting; `-5` best ratio. Time and memory: [measurements](#measurements-on-our-machine). |
+| `-0` … `-5` | Speed/ratio level, default `-2`. `-0` 2 bits per base without pattern search, at disk speed (N, mask and headers kept); `-1` fast core, context models only; `-2` default: fast core + repeat pointers; `-3` strong fast core (more repeat candidates, a second mixer, probability refinement; codon model in coding sequence); `-4` main model, codon model included; `-5` best ratio. Time and memory: [measurements](#measurements-on-our-machine). |
 | `-M budget` | Memory budget (`13.7G`, `14000M` or bytes; G and M are binary units: 1G = 2^30 bytes). Table sizes grow to the largest values that fit; the budget covers the sequence itself and all tables. If not given, tables are sized by sequence length; on sequences longer than 268 M bases ~0.75 bytes per base go to the tables (`-5`: a budget of ~4.4 bytes per base, plus a direct seed index on sequences longer than 2^31 bases: ~11.3 GiB of real memory on the whole human genome; if the machine has less, lower it with `-M`, and the seed index then stays at its normal size). In `-1` and `-2` the tables are fixed; an insufficient budget is an error. |
 | `-q` | Quiet: a single result line (`SONUC ...`). |
 | `-H` / `-K` / `-T` | Bits of the context tables / k=20 index / match table (default: by sequence length, at most 22). |
 
 Limits: input up to ~4.29 GB. The whole sequence is kept in memory at 2 bits per base: ~0.25 bytes per base (`-0`, `-1`),
-~0.5 bytes + tables in the main model and in `-2` (whole human genome: `-0` 0.7 GiB, `-2` 1.5 GiB, `-3` 3.3 GiB, `-4` 3.5 GiB,
-`-5` 11.3 GiB).
+~0.5 bytes + tables in the main model and in `-2` and `-3` (whole human genome: `-0` 0.7 GiB, `-2` 1.5 GiB, `-3` 1.7 GiB,
+`-4` 3.5 GiB, `-5` 11.3 GiB).
 
 ## How it works
 
@@ -240,7 +239,7 @@ written by a 32-bit arithmetic coder. A small correction table learns which base
 base of the repeat set, how confident the set is, and the last two bases; it feeds two more inputs to the mixers. The code
 also contains a small corrective neural network (`DNACM_NN=1`); it is off in the published levels.
 
-**Verified candidates and spaced seeds (0.17, `-3`…`-5`).** Before a repeat candidate found through a seed match enters the
+**Verified candidates and spaced seeds (0.17, `-4` and `-5`).** Before a repeat candidate found through a seed match enters the
 pointer set, its last 32 bases are compared with the current position (packed 2 bits, one popcount; reverse strand
 included). A candidate that is not similar enough is dropped (threshold from the sequence length: 16–20 matches); an
 accepted one starts its hit counter and initial weight from that similarity, and if the set is full it replaces the weakest
@@ -249,7 +248,8 @@ window, so copies damaged by mutations are found earlier. In coding-dense sequen
 third codon position; the pattern is chosen from the sequence's codon periodicity and written to the header. Together they
 make the file smaller and the run shorter (useless candidates are dropped). On sequences shorter than 2^20 bases they have
 no effect, so they are off there (the file is identical to 0.16's). The same idea was tried in `-2` (−0.80% on the whole
-genome), but it slowed compression by 25%, so it is off at the default level (it can be tried with `DNACM_HSP`).
+genome), but it slowed compression by 25%, so it is off at the default level (it can be tried with `DNACM_HSP`); `-3` uses
+it.
 
 **Codon model.** In protein-coding sequence the statistics of a base depend on its position in the codon and on the strand
 the gene is on. The model races seven hypotheses (three reading frames × two strands + "non-coding"): for each it tracks how
@@ -265,7 +265,7 @@ than 268 M bases) is shared between the context tables and the long-repeat index
 0.17, `-5` without `-M` keeps the 12-base seeds in a direct index (2^24 buckets) instead of a hashed one on sequences longer
 than 2^31 bases (+0.75 GiB; 0.23% gain on the first 492 M bases of the genome). In 0.14 a larger index with 13-base seeds was
 tried: it gained on chromosomes 1 and 2 but not on the whole genome (a cumulative loss in the second half of the genome;
-`sonuclar/v014_olcum.txt`); since then table and index rules are changed only after measuring the whole genome. Index sizes
+`results/v014_measurement.txt`); since then table and index rules are changed only after measuring the whole genome. Index sizes
 can be set by hand for experiments with `DNACM_RK` and `DNACM_R1B` and are written to the header.
 
 **Fast core (`-1`, `-2`).** A lean model separate from the main model. `-1` has three context orders (1, 6 and 11 at
@@ -276,47 +276,60 @@ reverse-complement direction. The reliability of each pointer is read from an ad
 history. A small correction table also learns which base actually follows, given the base predicted by the best pointer and
 the last two bases (it catches the typical changes in diverged repeats).
 
-**Future levels.** 0.17 has six levels. An intermediate level between `-2` and `-3` is being worked on (between the two
-separate cores the time jumps more than tenfold; no setting of today's models fills the gap). A boundary level that ignores
-time (0.15 had a `-7` that tried several settings and kept the smallest) is off for now.
+**Strong fast core (`-3`, 0.18).** `-3` keeps the context models of `-2` and strengthens the repeat side. Each index bucket
+holds the last four positions of its seed, and the seed is spaced (chosen by the same codon-periodicity rule as in the main
+model), so up to eight pointers are followed. A pointer that loses its alignment tries the alignments shifted by ±1 and ±2
+(small insertions and deletions). A second mixer, whose weight set is chosen by the last base and the recent error level, is
+averaged with the first, and two adaptive probability-refinement tables (keyed by the last six bases and by the state of the
+best pointer) correct the result. In coding-dense sequence and on sequences shorter than 2^24 bases the codon model of the
+main model is added. On the whole human genome `-3` is 3.07% smaller than `-2`, in 2.1× the time and with 1.7 GiB.
+
+**Levels.** 0.18 fills the gap between the two cores with `-3` (in 0.17 the time jumped more than tenfold from `-2` to
+`-3`). The light setting of the main model (0.17's `-3`) was removed: on human-sized data the new `-3` is both smaller and
+many times faster. Files written by it still decompress. Levels `-0`…`-5` are meant to stay as they are; higher levels may be
+added later. A boundary level that ignores time (0.15 had a `-7` that tried several settings and kept the smallest) is off
+for now.
 
 All arithmetic is fixed-point; log2, 2^x, division and the compression curves are tables built with integer algorithms.
-That is why the result is the same everywhere. Full definition of the file format and the model: `kod/BICIM.md` (Turkish)
-and `kod/visionc.c`.
+That is why the result is the same everywhere. Full definition of the file format and the model: `src/FORMAT.md` (Turkish)
+and `src/visionc.c`.
 
 ## Verification
 
-- **Portability matrix** (`kod/test/tasinabilirlik.sh`): 12 compiler/architecture variants × 159 files; the compressed files
+- **Portability matrix** (`src/test/portability.sh`): 12 compiler/architecture variants × 192 files; the compressed files
   are byte-identical and all decompress correctly. In addition, on data longer than 2^20 bases the default path (verified
   candidates and pattern choice) gives the same file across compiler and architecture variants. Latest result:
-  `sonuclar/tasinabilirlik_v017.txt`.
-- **Level table** (`kit_tablo/`): 32 datasets × 6 levels, 0.16 and 0.17 side by side; all 187 measurements of 0.17 so far
-  were decompressed and compared with the original (the whole-genome levels `-4` … `-0` are still running). The whole-genome files of 0.15.2 were byte-identical on two different machines.
-- **Corrupt and random input test** (`kod/test/bulanik.py`): with a UBSan + ASan build, random FASTA/binary files, random
+  `results/portability_v018.txt`.
+- **Level table** (`kit_levels/`): 32 datasets × 6 levels; every measurement was decompressed and compared with the original.
+  The whole-genome files of 0.15.2 were byte-identical on two different machines.
+- **Corrupt and random input test** (`src/test/fuzz.py`): with a UBSan + ASan build, random FASTA/binary files, random
   options and corrupted .vc files; 0 errors.
 
 ## Whole-genome record: VisionC with a neural network
 
 A separate tool built on VisionC's model compressed T2T-CHM13 to **522,075,864 bytes** (1.3398 bits/base, weights included)
 with a 9.9-million-parameter mixing network: 2.99% smaller than JARVIS3's best entry in the HumanGenome table and 2.0% smaller
-than VisionC 0.17 `-5`. Decompression was verified on a separate machine (0 differences; 47.8 hours on 8 cores). Details and
+than VisionC `-5`. Decompression was verified on a separate machine (0 differences; 47.8 hours on 8 cores). Details and
 files: `rekor/README.md`.
 
 ## Repository layout
 
 | Path | Contents |
 |---|---|
-| `kod/visionc.c` | The whole program |
-| `kod/BICIM.md` | File format (VSC7) |
-| `kod/test/` | Portability matrix, corrupt input test, test input generator |
-| `kod/kiyas.py`, `kod/pareto.py`, `kod/jarvis3_kur.sh` | Comparison with other tools, Pareto page, installing JARVIS3 at a pinned version |
-| `kod/veri_indir.sh`, `kod/veri_ek_indir.sh`, `kod/prep.py` | Download and prepare the data at pinned versions (extra: fly genome, DNAcorpus) |
-| `kod/t2t_profil.py` | Per-chromosome comparison from the T2T kit's region logs |
+| `src/visionc.c` | The whole program |
+| `src/FORMAT.md` | File format (VSC7) |
+| `src/test/` | Portability matrix, corrupt input test, test input generator |
+| `src/compare.py`, `src/pareto.py`, `src/install_jarvis3.sh` | Comparison with other tools, Pareto page, installing JARVIS3 at a pinned version |
+| `src/download_data.sh`, `src/download_extra_data.sh`, `src/prep.py` | Download and prepare the data at pinned versions (extra: fly genome, DNAcorpus) |
+| `src/t2t_profile.py` | Per-chromosome comparison from the T2T kit's region logs |
 | `kit_t2t/` | Kit for comparing with JARVIS3 on the whole human genome under the same memory budget (Windows + WSL2; with 0.14) |
-| `kit_tablo/` | Level table kit (Windows + WSL2): all levels, all datasets and the whole human genome (its copy of the program is still 0.16 while the current measurement runs; it moves to 0.17 afterwards) |
-| `sonuclar/` | Raw measurements, level tables, Pareto page, external test, T2T measurements, portability matrix |
+| `kit_levels/` | Level table kit (Windows + WSL2): all levels, all datasets and the whole human genome |
+| `results/` | Raw measurements, level tables, Pareto page, external test, T2T measurements, portability matrix |
 | `rekor/` | Whole-genome record: VisionC + neural network (weights, decoder source, sha256; the compressed file is attached to the GitHub release) |
-| `veri/MANIFEST.md` | Sources and summaries of the datasets (the data itself is not in the repository) |
+| `data/MANIFEST.md` | Sources and summaries of the datasets (the data itself is not in the repository) |
+
+File and folder names were translated to English in 0.18 (`kod/` → `src/`, `sonuclar/` → `results/`, `kit_tablo/` →
+`kit_levels/`, `veri/` → `data/`); older result files still mention the old names.
 
 ## Acknowledgements
 
@@ -335,9 +348,6 @@ MIT. See `LICENSE`.
 
 [English](#visionc) · **Türkçe**
 
-> **Not (22 Aralık 2026):** 0.17'nin bütün genom ölçümünün bir kısmı (`-4` … `-0` seviyeleri) sürüyor. "Ölçülüyor" diye
-> işaretli satırlarda şimdilik önceki 0.15.2/0.16 sayıları var; yakında güncellenecek.
-
 [Ölçümler](#kendi-makinemizde-ölçümler) · [Karşılaştırma](#başka-araçlarla-karşılaştırma) · [Derleme ve kullanım](#derleme-ve-kullanım) · [Nasıl çalışır](#nasıl-çalışır) · [Doğrulama](#doğrulama) · [Bütün genom rekoru](#bütün-genom-rekoru-sinir-ağıyla-visionc)
 
 Kayıpsız DNA sıkıştırıcı. Tek C dosyası, bağımlılık yok, kayan nokta yok.
@@ -348,33 +358,32 @@ Kayıpsız DNA sıkıştırıcı. Tek C dosyası, bağımlılık yok, kayan nokt
   büyük-endian s390x, 32 bit x86 ve ARM) aynı girdi **bayt bayt aynı dosyayı** üretir. Bir makinede sıkıştırılan dosya
   başka bir makinede açılır.
 - Altı seviye: `-0` (desen aramadan 2 bit, disk hızında) ile `-5` (en iyi oran) arası. Varsayılan `-2` bütün insan
-  genomunu yaklaşık 6 dakikada ve 1,5 GiB bellekle 1,458 bit/baza indirir; `-5` 1,367 bit/baza, 11,3 GiB bellekle: JARVIS3'ün aynı
-  makinedeki dosyasından %1,22 küçük, 413 yerine 337 dakikada.
+  genomunu yaklaşık 7 dakikada ve 1,5 GiB bellekle 1,458 bit/baza indirir, `-3` yaklaşık 14 dakikada 1,413 bit/baza; `-5`
+  1,367 bit/baza, 11,3 GiB bellekle: JARVIS3'ün aynı makinedeki dosyasından %1,22 küçük, 413 yerine 337 dakikada.
 - Protein kodlayan diziyi tanır (kodon modeli): okuma çerçevesini ve zinciri izler. Bakteri genomlarında dosya %2,4–3,3
   küçülür; insan DNA'sında etkisizdir.
-- Sürüm: **0.17**.
+- Sürüm: **0.18**.
 
 ## Kendi makinemizde ölçümler
 
 Bütün ölçümler tek makinede: HP Victus dizüstü bilgisayar, AMD Ryzen 7 8845HS (8 çekirdek, 16 iş parçacığı),
 32 GB RAM; Windows'ta WSL2 (Ubuntu, WSL'ye 23 GB bellek), gcc 15.2.0 (`-O3 -march=native`). VisionC tek iş parçacığıyla
-çalışır. Her satır: sıkıştır, aç, özgün diziyle bayt bayt karşılaştır; hepsi aynı çıktı. Kit `kit_tablo/`, ham satırlar
-`sonuclar/seviye_tablosu_v017.csv`.
+çalışır. Her satır: sıkıştır, aç, özgün diziyle bayt bayt karşılaştır; hepsi aynı çıktı. Kit `kit_levels/`, ham satırlar
+`results/level_table_v018.csv`.
 
 **Bütün insan genomu** (T2T-CHM13 v2.0, 3.117.292.120 baz):
 
 | Seviye | Bayt | bit/baz | Sıkıştırma | Açma | Tepe bellek |
 |---|---|---|---|---|---|
-| `-0` (2 bit, desen aramaz) ¹ | 779.323.069 | 2,0000 | 11 s | 10 s | 0,7 GiB |
-| `-1` ¹ | 636.067.490 | 1,6324 | 2,4 dk | 2,7 dk | 0,8 GiB |
-| **`-2` (varsayılan)** ¹ | **568.136.179** | **1,4580** | **6,4 dk** | **6,9 dk** | **1,5 GiB** |
-| `-3` (ölçülüyor) ² | 557.333.579 | 1,4303 | 86 dk | 82 dk | 3,3 GiB |
-| `-4` (ölçülüyor) ² | 548.239.825 | 1,4070 | 183 dk | 195 dk | 3,5 GiB |
+| `-0` (2 bit, desen aramaz) | 779.323.069 | 2,0000 | 11 s | 9 s | 0,7 GiB |
+| `-1` | 636.067.490 | 1,6324 | 2,5 dk | 2,6 dk | 0,8 GiB |
+| **`-2` (varsayılan)** | **568.136.179** | **1,4580** | **6,7 dk** | **6,9 dk** | **1,5 GiB** |
+| `-3` | 550.706.116 | 1,4133 | 14,3 dk | 14,9 dk | 1,7 GiB |
+| `-4` | 541.699.580 | 1,3902 | 175,4 dk | 173,5 dk | 3,5 GiB |
 | **`-5`** | **532.563.940** | **1,3667** | **336,6 dk** | **336,0 dk** | **11,3 GiB** |
 
-`-5` satırı 0.17'nin, makinede başka iş yokken ölçüldü. ¹ Bu seviyelerde 0.17, 0.16 ve 0.15.2 ile aynı dosyayı yazar;
-sayılar 0.15.2 ölçümü (makinede tarayıcı açıktı), 0.17 ölçümü sürüyor. ² 0.16'nın sayıları (0.15.2 ölçümü); 0.17 şu an
-ölçülüyor (öteki verilerde bu seviyelerde %0,4–0,5 küçük, aşağıda). Tablo yakında güncellenecek.
+Bütün satırlar makinede başka iş yokken ölçüldü. `-0`, `-1`, `-2`, `-4` ve `-5` 0.17 ile aynı dosyayı yazar; `-5` satırı
+0.17 ile ölçüldü.
 
 **Seviye başına oran, başka verilerde** (bit/baz; dosya boyu makineden bağımsızdır):
 
@@ -383,32 +392,33 @@ sayılar 0.15.2 ölçümü (makinede tarayıcı açıktı), 0.17 ölçümü sür
 | `-0` | 2,0091 | 2,0001 | 2,0000 | 2,0000 | 2,0000 |
 | `-1` | 1,9409 | 1,9343 | 1,7373 | 1,7816 | 1,8000 |
 | `-2` | 1,9356 | 1,8888 | 1,5538 | 1,6507 | 1,5986 |
-| `-3` | 1,9329 | 1,8074 | 1,5179 | 1,6205 | 1,5895 |
+| `-3` | 1,9037 | 1,8169 | 1,5258 | 1,6246 | 1,5878 |
 | `-4` | 1,9323 | 1,8057 | 1,5026 | 1,6034 | 1,5699 |
 | `-5` | 1,9125 | 1,8048 | 1,5004 | 1,5999 | 1,5682 |
 
 Kromozom 21'de süre ve bellek (sıkıştırma / açma / tepe bellek): `-0` 0,1 s / 0,1 s / 11 MB · `-1` 2,0 s / 2,2 s / 42 MB ·
-`-2` 4,7 s / 5,0 s / 116 MB · `-3` 52 s / 54 s / 161 MB · `-4` 105 s / 122 s / 621 MB · `-5` 175 s / 168 s / 749 MB.
+`-2` 4,7 s / 5,0 s / 116 MB · `-3` 8,5 s / 8,7 s / 310 MB · `-4` 105 s / 122 s / 621 MB · `-5` 175 s / 168 s / 749 MB.
 Açma süresi sıkıştırmayla aynı düzeydedir.
 
-Tablo 32 veriyi kapsıyor: bizim veri setimiz, DNAcorpus'un 17 dizisi, sinek genomu ve bütün insan genomu. 0.16 ile aynı
-makinede, aynı günlerde yan yana ölçüldü. 0.17'nin hiçbir veride ve seviyede dosyası 0.16'nınkinden büyük değil; `-0`,
-`-1`, `-2` ve 2^20 bazdan kısa diziler bayt bayt aynı. 1 M bazdan uzun 23 verinin ortancası: dosya `-3` −%0,52, `-4` −%0,41,
-`-5` −%0,41 (bütün genomda `-5` −%1,83); sıkıştırma süresi sırasıyla −%4,5, −%1,2, −%10,3; bellek aynı. Süre veriden veriye
-oynuyor (tek ölçüm). Eski tablo (0.15.2): `sonuclar/seviye_tablosu_v0152.txt`.
+Tablo 32 veriyi kapsıyor: bizim veri setimiz, DNAcorpus'un 17 dizisi, sinek genomu ve bütün insan genomu. Yeni `-3`
+hepsinde `-2` ile aynı koşuda ölçüldü: 1 M bazdan uzun 24 veride dosyası `-2`'ninkinden %2,2 küçük (ortanca; %0,45–4,5),
+süresi 1,95 kat (ortanca; 1,6–2,4 kat). `-4` bir %1,1 daha küçük (ortanca; %0,25–2,3), süresi `-3`'ün yaklaşık 11 katı. `-0`,
+`-1`, `-2`, `-4` ve `-5` 0.17 ile aynı dosyayı yazar; 0.17, 0.16 ile yan yana ölçülmüştü (hiçbir dosyası 0.16'nınkinden büyük
+değil). Süre veriden veriye oynuyor (tek ölçüm). Eski tablolar: `results/level_table_v017.txt`,
+`results/level_table_v0152.txt`.
 
 **Hangi seviye?**
-- **Çok küçük dosyalar** (≲120 KB: virüs, mitokondri, faj, plazmit): seviyeler arasındaki fark %1,3–3,9; hepsi bir saniyenin
-  altında; en küçük dosyayı `-5` veriyor.
-- **Bakteri ve arke** (1 M bazdan uzun genomlar): `-3` (kodon modeli) `-2`'den %3,8–4,7 küçük, birkaç saniyede. `-4` yalnız
-  %0,05–0,24 ekliyor, `-5` onun üstüne %0,1'den az.
+- **Çok küçük dosyalar** (≲120 KB: virüs, mitokondri, faj, plazmit): seviyeler arasındaki fark birkaç yüzde; hepsi bir
+  saniyenin altında; en küçük dosyayı `-3` ya da `-5` veriyor (bu dosyalarda `-4`, `-3`'ten büyük çıkabiliyor).
+- **Bakteri ve arke** (1 M bazdan uzun genomlar): `-3` (kodon modeliyle) `-2`'den %3,2–4,5 küçük, süre yaklaşık iki kat. `-4`
+  %0,25–0,7 ekliyor, süresi `-3`'ün 8–13 katı; `-5` %0,1'den az değiştiriyor.
 - **Ökaryot kromozomları ve genomları:** `-2`, `-1`'den belirgin biçimde küçük (insanda %7,7–10,6; süre ~2,5 kat). `-3` insanda
-  %2,2–2,4 daha küçültüyor ama süre ~11 kat; `-4` bir %1,0–1,8 daha (süre ~2 kat); `-5` kromozomlarda %0,1–0,5 ekliyor (süre
-  ~1,6 kat); bütün genomda `-5`'in farkı en büyük (`-4`'ün 0.17 sayıları ölçülüyor).
-- **Neden varsayılan `-2`:** dakikalar içinde ve az bellekle `-1`'den %8–11 küçük dosya; `-2`'den `-3`'e geçiş süreyi on kattan
-  fazla uzatıyor (iki ayrı çekirdek: hızlı çekirdek ve ana model).
-- **Bellek (`-M`):** kromozom boyunda varsayılan tablolar doyuma yakın: kromozom 21'de `-M 4G`, `-3`'ü %0,26, `-4`'ü %0,05
-  küçültüyor, belleği ise 5–19 kat artırıyor (0.15.2 ölçümü). 268 M bazdan büyük dizide bütçe kendiliğinden ayrılır
+  kromozomlarda %1,8–1,9, bütün genomda %3,1 daha küçültüyor, süre yaklaşık iki kat; `-4` bir %1,5–1,6 daha (süresi `-3`'ün
+  10–14 katı); `-5` kromozomlarda %0,1–0,3 (süre ~1,6 kat), bütün genomda %1,7 ekliyor.
+- **Neden varsayılan `-2`:** dakikalar içinde ve az bellekle `-1`'den %8–11 küçük dosya. Sonraki basamak `-3`: süre yaklaşık iki
+  kat, büyük veride bellek de yaklaşık iki kat. `-3`'ten ana modele (`-4`) geçişte süre 8–14 kat artıyor (bütün genomda 12 kat).
+- **Bellek (`-M`):** kromozom boyunda varsayılan tablolar doyuma yakın: kromozom 21'de `-M 4G`, `-4`'ü yalnız %0,05 küçültüyor,
+  belleği ise birkaç kat artırıyor (0.15.2 ölçümü). 268 M bazdan büyük dizide bütçe kendiliğinden ayrılır
   ([Derleme ve kullanım](#derleme-ve-kullanım)).
 
 ## Başka araçlarla karşılaştırma
@@ -425,25 +435,26 @@ işlemeyle aynı dizüstünde koşturuldu ve yayımlanan sonucunu tekrar üretti
 
 | Araç ve seviye | Bayt | bit/baz | Sıkıştırma | Tepe bellek |
 |---|---|---|---|---|
-| VisionC `-2` | 568.136.179 | 1,4580 | 6,4 dk | 1,5 GiB |
-| VisionC `-3` (0.16; 0.17 ölçülüyor) | 557.333.579 | 1,4303 | 86 dk | 3,3 GiB |
-| VisionC `-4` (0.16; 0.17 ölçülüyor) | 548.239.825 | 1,4070 | 183 dk | 3,5 GiB |
+| VisionC `-2` | 568.136.179 | 1,4580 | 6,7 dk | 1,5 GiB |
+| VisionC `-3` | 550.706.116 | 1,4133 | 14,3 dk | 1,7 GiB |
+| VisionC `-4` | 541.699.580 | 1,3902 | 175 dk | 3,5 GiB |
 | JARVIS3 (Run56 ayarı; yayımlanan 539.129.963 bayt) | 539.137.262 | 1,3836 | 413 dk | 13,8 GiB |
 | **VisionC `-5`** | **532.563.940** | **1,3667** | **337 dk** | **11,3 GiB** |
 
-- **En yakın seviye `-5`:** JARVIS3 süre ve bellekte `-4` ile `-5` arasında duruyor. `-5`'in dosyası JARVIS3'ünkünden %1,22
+- **En yakın seviye `-5`:** JARVIS3 dosya boyunda `-4` ile `-5` arasında duruyor; süresi ve belleği `-5`'ten fazla. `-5`'in dosyası JARVIS3'ünkünden %1,22
   küçük, sıkıştırması %18 kısa, belleği %18 az. HumanGenome tablosundaki en iyi sonuçtan (538.155.679 bayt) %1,04 küçük.
-- **Hızlı uç:** `-2`'nin dosyası JARVIS3'ünkünden %5,4 büyük; buna karşılık ~65'te bir sürede ve dokuzda bir bellekle.
+- **Hızlı uç:** `-2`'nin dosyası JARVIS3'ünkünden %5,4 büyük; buna karşılık ~60'ta bir sürede ve dokuzda bir bellekle. `-3`'ün
+  dosyası %2,1 büyük; ~29'da bir sürede ve sekizde bir bellekle.
 - JARVIS3 ayrı bir günde, makinede tarayıcı açıkken ölçüldü; süreleri yaklaşık. Bayt sayıları makineden bağımsızdır.
 - 0.16'nın `-5`'i 542.468.480 bayttı (10,5 GiB, 358 dk). 0.17'nin kazancı tekrar adaylarının seçiminden geliyor
-  ([Nasıl çalışır](#nasıl-çalışır)). Fark kromozomlara düzgün dağılıyor (0.13 ölçümü, `sonuclar/t2t_kit_sonuc.txt`).
+  ([Nasıl çalışır](#nasıl-çalışır)). Fark kromozomlara düzgün dağılıyor (0.13 ölçümü, `results/t2t_kit_result.txt`).
 
 ### Kromozom 21, bütün araçlar aynı koşuda
 
 İnsan kromozomu 21 (38 M baz). Bütün araçlar aynı makinede, aynı koşuda ölçüldü: 2 çekirdekli sanal makine, makinede başka iş
-yokken, 15 Aralık 2026. VisionC'nin dosya boyları 0.17'nin (seviye tablosundan; bayt sayıları makineden bağımsız); süre ve
-bellek o koşudaki 0.16'nın: 0.17'de bellek aynı; dizüstünde `-3` aynı sürede, `-4` %16, `-5` %10 kısa. Satırlar, en yakın
-seviyeler yan yana gelecek biçimde dosya boyuna göre sıralı; VisionC satırları açılıp özgün diziyle karşılaştırıldı:
+yokken, 15 Aralık 2026. VisionC'nin dosya boyları 0.18'in (seviye tablosundan; bayt sayıları makineden bağımsız); süre ve
+bellek o koşudaki 0.16'nın (0.18'de bellek aynı). Satırlar, en yakın seviyeler yan yana gelecek biçimde dosya boyuna göre
+sıralı; VisionC satırları açılıp özgün diziyle karşılaştırıldı:
 
 | Araç ve seviye | Bayt | bit/baz | Sıkıştırma | Bellek |
 |---|---|---|---|---|
@@ -452,25 +463,27 @@ seviyeler yan yana gelecek biçimde dosya boyuna göre sıralı; VisionC satırl
 | JARVIS3 -l 16 | 7.776.574 | 1,6355 | 12,1 s | 206 MB |
 | JARVIS3 -l 26 | 7.425.925 | 1,5618 | 43,6 s | 3.960 MB |
 | **VisionC `-2` (varsayılan)** | **7.387.885** | **1,5538** | **6,3 s** | **117 MB** |
+| VisionC `-3` ¹ | 7.254.945 | 1,5258 | — | 310 MB |
 | JARVIS3 -l 33 | 7.228.868 | 1,5203 | 155 s | 1.294 MB |
-| VisionC `-3` | 7.217.345 | 1,5179 | 69 s | 162 MB |
 | JARVIS3 -l 36 (en iyi seviyesi) | 7.208.796 | 1,5161 | 456 s | 5.338 MB |
 | VisionC `-4` | 7.144.494 | 1,5026 | 161 s | 621 MB |
 | **VisionC `-5`** | **7.133.955** | **1,5004** | **258 s** | **749 MB** |
 
 - **`-2` ↔ JARVIS3 -l 26:** `-2`'nin dosyası %0,5 küçük; ~7 kat hızlı, ~34 kat az bellek. -l 16'dan %5,0 küçük.
-- **`-3` ↔ JARVIS3 -l 33:** `-3`'ün dosyası %0,16 küçük; ~2 kat hızlı, ~8 kat az bellek.
+- **`-3` ↔ JARVIS3 -l 33:** `-3`'ün dosyası %0,36 büyük; o koşuda -l 33 `-2`'nin ~25 katı sürdü, `-3` yaklaşık iki katı
+  sürer. ¹ `-3` (0.18) o koşuda yoktu; dizüstünde bu kromozomda `-2`'nin 1,85 katı sürdü (4,6 s'ye karşı 8,5 s); belleği
+  dizüstü ölçümü.
 - **`-4` / `-5` ↔ JARVIS3 -l 36:** `-4` %0,89, `-5` %1,04 küçük; `-5` ~1,8 kat hızlı, ~7 kat az bellek.
 - Aynı koşuda öteki araçlar (bit/baz, sıkıştırma süresi): GeCo3 -l 8 1,5806 (92 s); NAF --level 22 1,7755 (32 s); zstd -19
   1,7752 (57 s); xz -9e 1,7757 (66 s); bzip2 -9 2,0590 (3,1 s). `-0` ve `-1`'in belleği seviye tablosundan (kıyas betiğinin
   ölçümü bu kadar küçük değerlerde kendi ~89 MB'lık tabanını gösteriyor). Süreler koşudan koşuya ±%10 oynar.
-- Ham satırlar: `sonuclar/kiyas.csv` (o koşunun seviye adlarıyla: bugünkü `-4` orada `-5`, `-5` orada `-6`); Pareto:
-  `sonuclar/pareto.html`.
+- Ham satırlar: `results/comparison.csv` (o koşunun seviye adlarıyla: bugünkü `-4` orada `-5`, `-5` orada `-6`); Pareto:
+  `results/pareto.html`.
 
 ### Özel karşılaştırmalar
 
-**Geliştirme verileri** (VisionC `-5`; JARVIS3 sütunu ölçtüğümüz en iyi seviyesi; 2^20 bazdan kısa dizilerde 0.16 ve 0.17 aynı
-dosyayı veriyor):
+**Geliştirme verileri** (VisionC `-5`, 0.17 ve 0.18'de aynı dosya; JARVIS3 sütunu ölçtüğümüz en iyi seviyesi; 2^20 bazdan
+kısa dizilerde 0.16 ve 0.17 aynı dosyayı veriyor):
 
 | Veri | VisionC 0.16 bit/baz | VisionC 0.17 bit/baz | JARVIS3 bit/baz |
 |---|---|---|---|
@@ -497,7 +510,7 @@ sütunu denenen seviyelerin en iyisi: küçük genomlarda -l 12, 16, 20, 24; kiv
 
 Kazanç gen yoğunluğuyla orantılı: bakterilerde %2,4–3,3, virüs ve plazmitte yaklaşık %1, mayada %0,4; bitki ve insan
 kromozomunda sıfır. Hepsi açılıp özgün diziyle karşılaştırıldı. Veriler: nf-core/test-datasets (sabit kayıt); ham satırlar
-`sonuclar/v014_olcum.txt`. 0.17'de 2^20 bazdan uzun dört veride `-5`'in dosyası ayrıca küçüldü (kodon modelinden bağımsız):
+`results/v014_measurement.txt`. 0.17'de 2^20 bazdan uzun dört veride `-5`'in dosyası ayrıca küçüldü (kodon modelinden bağımsız):
 *B. fragilis* 1.205.626, *H. influenzae* 416.128, kivi 1.360.729, insan chr22 6.774.428 bayt.
 
 **Dış test (fare chr19, 58 M baz).** Geliştirme boyunca hiç kullanılmadı; VisionC 0.10.1 ile bir kez ölçüldü (seviye adları o
@@ -515,19 +528,20 @@ bir hafif ayar):
 
 Aynı kromozomun FASTA dosyası (62.648.412 bayt; 3,2 M N, bazların %39'u küçük harf maskeli) VisionC 0.10.1 -7 ile 11.955.739
 bayta iniyor ve bayt bayt geri açılıyor. VisionC süreleri 2 çekirdekli bir makinede yanında başka bir koşu varken ölçüldü
-(yaklaşık); JARVIS3 -l 36 tek başına koşturuldu. Seviye tablosunda (0.17) aynı veri: `-2` 12.013.041 bayt (1,6507 bit/baz;
-JARVIS3 -l 16'dan %4,1 küçük), `-4` 11.668.830 (1,6034; JARVIS3 -l 36'dan %0,65 küçük), `-5` 11.643.265 (1,5999; %0,87 küçük).
+(yaklaşık); JARVIS3 -l 36 tek başına koşturuldu. Seviye tablosunda (0.18) aynı veri: `-2` 12.013.041 bayt (1,6507 bit/baz;
+JARVIS3 -l 16'dan %4,1 küçük), `-3` 11.823.352 (1,6246), `-4` 11.668.830 (1,6034; JARVIS3 -l 36'dan %0,65 küçük), `-5`
+11.643.265 (1,5999; %0,87 küçük).
 
 **FASTA ile bütün genom.** `-0`, bütün genomun 3,16 GB'lık FASTA dosyasını 11 saniyede 804.464.920 bayta paketliyor (2,065
 bit/baz: 779 MB baz + 25 MB ham saklanan maske, N bölgeleri ve başlıklar), 13 saniyede bayt bayt geri açıyor.
 
-Ham ölçümler: `sonuclar/` (`seviye_tablosu_v017.txt`, `kiyas.csv`, `pareto.html`, `dis_test_mm_chr19.txt`, `t2t_ilk_olcum.txt`,
-`t2t_kit_sonuc.txt`, `seviye0_olcum.txt`, `seviye12_olcum.txt`, `v013_olcum.txt`, `v014_olcum.txt`).
+Ham ölçümler: `results/` (`level_table_v018.txt`, `level_table_v017.txt`, `comparison.csv`, `pareto.html`, `external_test_mm_chr19.txt`, `t2t_first_measurement.txt`,
+`t2t_kit_result.txt`, `level0_measurement.txt`, `levels12_measurement.txt`, `v013_measurement.txt`, `v014_measurement.txt`).
 
 ## Derleme ve kullanım
 
 ```
-gcc -O3 -march=native -o visionc kod/visionc.c
+gcc -O3 -march=native -o visionc src/visionc.c
 ```
 
 clang da olur. `-march=native` yalnız hız içindir; çıktı dosyası derleme seçeneklerinden etkilenmez. Linux x86-64'te, ayrıca
@@ -541,13 +555,13 @@ visionc d cikti.vc geri                   aç (özet tutmazsa hata verir ve dosy
 
 | Seçenek | Anlamı |
 |---|---|
-| `-0` … `-5` | Hız/oran seviyesi, varsayılan `-2`. `-0` desen aramadan 2 bit/baz, disk hızında (N, maske, başlıklar korunur); `-1` hızlı çekirdek, yalnız bağlam modelleri; `-2` varsayılan: hızlı çekirdek + tekrar işaretçileri; `-3` ana modelin hafif ayarı, kodon modeli dahil; `-4` orta ayar; `-5` en iyi oran. Süre ve bellek: [ölçümler](#kendi-makinemizde-ölçümler). |
+| `-0` … `-5` | Hız/oran seviyesi, varsayılan `-2`. `-0` desen aramadan 2 bit/baz, disk hızında (N, maske, başlıklar korunur); `-1` hızlı çekirdek, yalnız bağlam modelleri; `-2` varsayılan: hızlı çekirdek + tekrar işaretçileri; `-3` güçlü hızlı çekirdek (daha çok tekrar adayı, ikinci karıştırıcı, olasılık düzeltmesi; kodlayan dizide kodon modeli); `-4` ana model, kodon modeli dahil; `-5` en iyi oran. Süre ve bellek: [ölçümler](#kendi-makinemizde-ölçümler). |
 | `-M bütçe` | Bellek bütçesi (`13.7G`, `14000M` ya da bayt; G ve M ikili birimlerdir: 1G = 2^30 bayt). Tablo boyları bütçeye sığacak en büyük değerlere çıkarılır; bütçe dizinin kendisini ve bütün tabloları kapsar. Verilmezse tablolar dizi boyuna göre seçilir; 268 M bazdan büyük dizide tablolar için baz başına ~0,75 bayt ayrılır (`-5`'te bütçe baz başına ~4,4 bayt, 2^31 bazdan uzun dizide ayrıca doğrudan tohum dizini: bütün insan genomunda gerçek bellek ~11,3 GiB; makinede bu kadar bellek yoksa `-M` ile küçültün, o zaman tohum dizini büyütülmez). `-1` ve `-2`'de tablolar sabittir; bütçe yetmezse hata verir. |
 | `-q` | Sessiz: yalnız tek satır sonuç (`SONUC ...`). |
 | `-H` / `-K` / `-T` | Bağlam tabloları / k=20 dizini / eşleşme tablosu bit sayısı (varsayılan: dizi boyuna göre, en çok 22). |
 
 Sınırlar: girdi en fazla ~4,29 GB. Dizinin tamamı bellekte 2 bit/baz tutulur: baz başına ~0,25 bayt (`-0`, `-1`), ana modelde ve
-`-2`'de ~0,5 bayt + tablolar (bütün insan genomu: `-0` 0,7 GiB, `-2` 1,5 GiB, `-3` 3,3 GiB, `-4` 3,5 GiB, `-5` 11,3 GiB).
+`-2` ile `-3`'te ~0,5 bayt + tablolar (bütün insan genomu: `-0` 0,7 GiB, `-2` 1,5 GiB, `-3` 1,7 GiB, `-4` 3,5 GiB, `-5` 11,3 GiB).
 
 ## Nasıl çalışır
 
@@ -565,7 +579,7 @@ kodlayıcıyla yazılır. Küçük bir düzeltme tablosu, tekrar kümesinin en o
 göre gerçekte hangi bazın geldiğini öğrenir; karıştırıcılara iki ek girdi verir. Kodda ayrıca küçük bir düzeltici sinir ağı var
 (`DNACM_NN=1`); yayımlanan seviyelerde kapalı.
 
-**Doğrulamalı aday ve aralıklı tohum (0.17, `-3`…`-5`).** Tohum eşleşmesiyle bulunan bir tekrar adayı, işaretçi kümesine
+**Doğrulamalı aday ve aralıklı tohum (0.17, `-4` ve `-5`).** Tohum eşleşmesiyle bulunan bir tekrar adayı, işaretçi kümesine
 girmeden önce son 32 bazda şimdiki konumla karşılaştırılır (paketli 2 bit, tek popcount; ters zincir dahil). Yeterince
 benzemeyen aday atılır (eşik dizi boyundan: 16–20 eşleşme); kabul edilenin isabet sayacı ve ilk ağırlığı bu benzerlikten
 başlar; küme doluysa aday en zayıf işaretçinin yerine girer. 12 bazlık tohumun anahtarı da bitişik 12 baz yerine 16–17 bazlık
@@ -573,7 +587,7 @@ bir pencereden desenle seçilen 12 baz: mutasyonla bozulmuş kopyalar daha erken
 desen kodonun üçüncü konumunu atlar; desen dizinin kodon dönemselliğinden seçilir ve başlığa yazılır. İkisi birlikte dosyayı
 küçültüp süreyi kısaltıyor (gereksiz adaylar elendiği için). 2^20 bazdan kısa dizide etkisiz olduğu için orada kapalı (dosya
 0.16'nınkiyle aynı). Aynı fikir `-2`'de de denendi (bütün genomda −%0,80) ama sıkıştırmayı %25 yavaşlattığı için varsayılan
-seviyede kapalı (`DNACM_HSP` ile denenebilir).
+seviyede kapalı (`DNACM_HSP` ile denenebilir); `-3` kullanıyor.
 
 **Kodon modeli.** Protein kodlayan dizide bir bazın istatistiği kodondaki konumuna ve genin hangi zincirde olduğuna bağlıdır.
 Model yedi hipotezi yarıştırır (üç okuma çerçevesi × iki zincir + "kodlamıyor"): her hipotez için son bazların o hipotezle ne
@@ -587,7 +601,7 @@ ve uzun tekrarlar için 20 bazlık tohumlar. `-M` ile verilen bütçe (verilmezs
 bağlam tablolarına ve uzun tekrar dizinine dağıtılır; `-M` 12 bazlık dizini büyütmez. 0.17'de `-5`, `-M` verilmezse 2^31
 bazdan uzun dizide 12 bazlık tohumları karma yerine doğrudan bir dizinde (2^24 kova) tutar (+0,75 GiB; bütün genomun ilk 492
 M bazında %0,23 kazanç). 0.14'te 13 bazlık tohumla daha büyük bir dizin denendi: kromozom 1 ve 2'de kazandırdı, bütün genomda
-kazandırmadı (genomun ikinci yarısında birikimli kayıp; `sonuclar/v014_olcum.txt`); tablo ve dizin kuralları o günden beri
+kazandırmadı (genomun ikinci yarısında birikimli kayıp; `results/v014_measurement.txt`); tablo ve dizin kuralları o günden beri
 bütün genomda ölçülerek değiştiriliyor. Dizin boyları deney için `DNACM_RK` ve `DNACM_R1B` ile elle seçilebilir ve başlığa yazılır.
 
 **Hızlı çekirdek (`-1`, `-2`).** Ana modelden ayrı, yalın bir model. `-1` üç bağlam derecesi (kromozom boyunda 1, 6 ve 11; yuva
@@ -597,44 +611,56 @@ bazın bit maskesiyle doğrulanır, ileri ve ters tümleyen yönde en çok altı
 isabet/ıska geçmişiyle seçilen uyarlanır bir tablodan okunur. Ayrıca küçük bir düzeltme tablosu, en iyi işaretçinin tahmin
 ettiği baza ve son iki baza göre gerçekte hangi bazın geldiğini öğrenir (ıraksamış tekrarlardaki tipik değişimleri yakalar).
 
-**Seviyelerin geleceği.** 0.17'de altı seviye var. `-2` ile `-3` arasına bir ara seviye üzerinde çalışılıyor (iki ayrı çekirdeğin
-arasında süre on kattan fazla atlıyor; bugünkü ayarlarla arayı dolduran bir ayar bulunmadı). Süreye bakmayan bir sınır seviyesi
-(0.15'te birkaç ayarı deneyip en küçüğünü yazan `-7` vardı) şimdilik kapalı.
+**Güçlü hızlı çekirdek (`-3`, 0.18).** `-3`, `-2`'nin bağlam modellerini korur ve tekrar tarafını güçlendirir. Dizinin her
+gözü tohumunun son dört konumunu tutar; tohum aralıklıdır (ana modeldeki kodon dönemselliği kuralıyla seçilir), böylece en çok
+sekiz işaretçi izlenir. Hizasını kaybeden işaretçi ±1 ve ±2 kaydırılmış hizaları dener (küçük eklemeler ve silmeler). Ağırlık
+kümesini son baza ve yakın geçmişteki hata düzeyine göre seçen ikinci bir karıştırıcı birincisiyle ortalanır; iki uyarlanır
+olasılık düzeltme tablosu (son altı baza ve en iyi işaretçinin durumuna göre) sonucu düzeltir. Kodlama yoğun dizide ve 2^24
+bazdan kısa dizide ana modelin kodon modeli eklenir. Bütün insan genomunda `-3`, `-2`'den %3,07 küçük; süresi 2,1 kat, belleği
+1,7 GiB.
+
+**Seviyeler.** 0.18, iki çekirdek arasındaki boşluğu `-3` ile dolduruyor (0.17'de `-2`'den `-3`'e süre on kattan fazla
+atlıyordu). Ana modelin hafif ayarı (0.17'nin `-3`'ü) kaldırıldı: insan boyundaki veride yeni `-3` hem daha küçük hem kat kat
+hızlı. Onunla yazılmış dosyalar yine açılır. `-0`…`-5` seviyelerinin böyle kalması amaçlanıyor; üst seviyeler ileride
+eklenebilir. Süreye bakmayan bir sınır seviyesi (0.15'te birkaç ayarı deneyip en küçüğünü yazan `-7` vardı) şimdilik kapalı.
 
 Bütün hesaplar sabit noktalıdır; log2, 2^x, bölme ve sıkıştırma eğrileri tamsayı algoritmalarıyla kurulmuş tablolardır. Bu
-yüzden sonuç her yerde aynıdır. Dosya biçiminin ve modelin tam tanımı: `kod/BICIM.md` ve `kod/visionc.c`.
+yüzden sonuç her yerde aynıdır. Dosya biçiminin ve modelin tam tanımı: `src/FORMAT.md` ve `src/visionc.c`.
 
 ## Doğrulama
 
-- **Taşınabilirlik matrisi** (`kod/test/tasinabilirlik.sh`): 12 derleme/mimari varyantı × 159 dosya; sıkıştırılmış dosyalar
+- **Taşınabilirlik matrisi** (`src/test/portability.sh`): 12 derleme/mimari varyantı × 192 dosya; sıkıştırılmış dosyalar
   bayt bayt aynı ve hepsi doğru açılıyor. Ayrıca 2^20 bazdan uzun verilerde varsayılan yol (doğrulamalı aday ve desen seçimi)
-  derleyici ve mimari varyantları arasında aynı dosyayı veriyor. Son sonuç: `sonuclar/tasinabilirlik_v017.txt`.
-- **Seviye tablosu** (`kit_tablo/`): 32 veri × 6 seviye, 0.16 ve 0.17 yan yana; 0.17'nin şimdiye kadarki 187 ölçümünün hepsi
-  açılıp özgün diziyle karşılaştırıldı (bütün genomda `-4` … `-0` sürüyor). 0.15.2'nin bütün insan genomu dosyaları iki farklı makinede bayt bayt aynı çıktı.
-- **Bozuk ve rastgele girdi testi** (`kod/test/bulanik.py`): UBSan + ASan derlemesiyle rastgele FASTA/ikili dosyalar, rastgele
+  derleyici ve mimari varyantları arasında aynı dosyayı veriyor. Son sonuç: `results/portability_v018.txt`.
+- **Seviye tablosu** (`kit_levels/`): 32 veri × 6 seviye; her ölçüm açılıp özgün diziyle karşılaştırıldı. 0.15.2'nin bütün
+  insan genomu dosyaları iki farklı makinede bayt bayt aynı çıktı.
+- **Bozuk ve rastgele girdi testi** (`src/test/fuzz.py`): UBSan + ASan derlemesiyle rastgele FASTA/ikili dosyalar, rastgele
   seçenekler ve bozulmuş .vc dosyaları; hata 0.
 
 ## Bütün genom rekoru: sinir ağıyla VisionC
 
 VisionC'nin modelini taban alan ayrı bir araç, 9,9 milyon parametreli bir karıştırıcı ağla T2T-CHM13'ü **522.075.864 bayta**
-(1,3398 bit/baz, ağırlıklar dahil) sıkıştırdı: JARVIS3'ün HumanGenome tablosundaki en iyi sonucundan %2,99, VisionC 0.17 `-5`'ten
+(1,3398 bit/baz, ağırlıklar dahil) sıkıştırdı: JARVIS3'ün HumanGenome tablosundaki en iyi sonucundan %2,99, VisionC `-5`'ten
 %2,0 küçük. Açma ayrı bir makinede doğrulandı (fark 0; 8 çekirdekte 47,8 saat). Ayrıntılar ve dosyalar: `rekor/README.md`.
 
 ## Depo düzeni
 
 | Yol | İçerik |
 |---|---|
-| `kod/visionc.c` | Programın tamamı |
-| `kod/BICIM.md` | Dosya biçimi (VSC7) |
-| `kod/test/` | Taşınabilirlik matrisi, bozuk girdi testi, test girdisi üreteci |
-| `kod/kiyas.py`, `kod/pareto.py`, `kod/jarvis3_kur.sh` | Başka araçlarla karşılaştırma, Pareto sayfası, JARVIS3'ü sabit sürümüyle kurma |
-| `kod/veri_indir.sh`, `kod/veri_ek_indir.sh`, `kod/prep.py` | Verileri sabit sürümleriyle indirip hazırlar (ek: sinek genomu, DNAcorpus) |
-| `kod/t2t_profil.py` | T2T kitinin bölge bölge kayıtlarından kromozom başına karşılaştırma |
+| `src/visionc.c` | Programın tamamı |
+| `src/FORMAT.md` | Dosya biçimi (VSC7) |
+| `src/test/` | Taşınabilirlik matrisi, bozuk girdi testi, test girdisi üreteci |
+| `src/compare.py`, `src/pareto.py`, `src/install_jarvis3.sh` | Başka araçlarla karşılaştırma, Pareto sayfası, JARVIS3'ü sabit sürümüyle kurma |
+| `src/download_data.sh`, `src/download_extra_data.sh`, `src/prep.py` | Verileri sabit sürümleriyle indirip hazırlar (ek: sinek genomu, DNAcorpus) |
+| `src/t2t_profile.py` | T2T kitinin bölge bölge kayıtlarından kromozom başına karşılaştırma |
 | `kit_t2t/` | Bütün insan genomunda JARVIS3 ile aynı bellek bütçesinde karşılaştırma kiti (Windows + WSL2; 0.14 sürümüyle) |
-| `kit_tablo/` | Seviye tablosu kiti (Windows + WSL2): bütün seviyeler, bütün veriler ve bütün insan genomu (içindeki program kopyası, süren ölçüm bitene kadar 0.16; ardından 0.17'ye geçer) |
-| `sonuclar/` | Ham ölçümler, seviye tabloları, Pareto sayfası, dış test, T2T ölçümleri, taşınabilirlik matrisi |
+| `kit_levels/` | Seviye tablosu kiti (Windows + WSL2): bütün seviyeler, bütün veriler ve bütün insan genomu |
+| `results/` | Ham ölçümler, seviye tabloları, Pareto sayfası, dış test, T2T ölçümleri, taşınabilirlik matrisi |
 | `rekor/` | Bütün genom rekoru: VisionC + sinir ağı (ağırlıklar, açıcı kaynağı, sha256; sıkıştırılmış dosya GitHub sürüm ekinde) |
-| `veri/MANIFEST.md` | Veri setlerinin kaynakları ve özetleri (veriler depoda yok) |
+| `data/MANIFEST.md` | Veri setlerinin kaynakları ve özetleri (veriler depoda yok) |
+
+Dosya ve klasör adları 0.18'de İngilizceye çevrildi (`kod/` → `src/`, `sonuclar/` → `results/`, `kit_tablo/` →
+`kit_levels/`, `veri/` → `data/`); eski sonuç dosyalarında eski adlar geçer.
 
 ## Teşekkür
 

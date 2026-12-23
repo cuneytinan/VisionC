@@ -2,7 +2,7 @@
 # VisionC T2T kiti: JARVIS3'ün yayımlanmış T2T sonucunu (HumanGenome Run56: 539.129.963 bayt, 1,384 bit/baz)
 # kendi makinende tekrar üretir ve VisionC'yi JARVIS3'ün tepe belleğiyle aynı bütçede çalıştırır (VisionC önce koşarsa
 # Run56'nın yayımlanan 13,7 GB'ı, JARVIS3 önce koşmuşsa onun bu makinede ölçülen tepe belleği).
-# WSL2 Ubuntu (veya herhangi bir Ubuntu/Debian) içinde çalışır. Windows'ta BASLAT.bat bunu çağırır.
+# WSL2 Ubuntu (veya herhangi bir Ubuntu/Debian) içinde çalışır. Windows'ta START.bat bunu çağırır.
 #
 # Kullanım: bash t2t.sh [hepsi|hiz|kur|test|veri|vc_c|vc_d|jarvis_c|jarvis_d|sikistir|visionc|rapor]
 #   Dört ayrı iş (her biri tek başına koşturulabilir; biten işler atlanır, eksik ön adımlar önce yapılır):
@@ -10,7 +10,7 @@
 #     jarvis_c = JARVIS3 sıkıştırma (Run56 ayarları)     jarvis_d = JARVIS3 açma + karşılaştırma
 #   hepsi = kur -> test -> veri -> vc_c -> vc_d -> jarvis_c -> jarvis_d   (visionc = vc_c + vc_d; sikistir = vc_c + jarvis_c)
 #   hiz   = kur -> test -> veri, sonra iki aracı T2T'de birkaç dakika koşturup bu makinedeki hızlarından süreyi tahmin eder
-#   Uzun adımlarda dakikada bir ilerleme satırı: yüzde, hız, adımın kalan süresi, kitin tahmini bitişi (sonuc/ILERLEME.txt).
+#   Uzun adımlarda dakikada bir ilerleme satırı: yüzde, hız, adımın kalan süresi, kitin tahmini bitişi (results/ILERLEME.txt).
 # Ortam: VC_IS=çalışma klasörü (varsayılan ~/visionc_t2t), VC_APT=0 paket kurulumunu atlar,
 #        VC_BUTCE=bayt (VisionC bütçesi; varsayılan JARVIS3'ün bu makinede ölçülen tepe belleği, yoksa 13,7e9),
 #        VC_SEVIYE="7" (sırayla koşulacak VisionC seviyeleri; 7 varsayılan seviye; "7 9" ile en yüksek oran da),
@@ -27,14 +27,14 @@ KIT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [ "${VC_YEREL:-0}" != 1 ]; then
     if ! grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null || [ -n "${SSH_CONNECTION:-}${SSH_CLIENT:-}" ]; then
         echo "DURDU: burası bu bilgisayarın WSL'i değil gibi görünüyor (makine: $(hostname), çekirdek: $(uname -r)$([ -n "${SSH_CONNECTION:-}" ] && echo ', SSH bağlantısı içinde'))."
-        echo "Uzak bir sunucuya bağlıysan çık ve kiti Windows'ta HIZ_TESTI.bat / BASLAT.bat ile başlat."
+        echo "Uzak bir sunucuya bağlıysan çık ve kiti Windows'ta SPEED_TEST.bat / START.bat ile başlat."
         echo "Bu makinede bilerek çalıştırmak istiyorsan: VC_YEREL=1 bash t2t.sh ..."
         exit 1
     fi
 fi
 echo "Çalıştığı yer: $(hostname) · $(grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null && echo WSL || echo 'WSL değil (VC_YEREL=1)') · $(nproc) çekirdek · $(free -g | awk '/^Mem:/{print $2}') GB bellek (WSL sınırı)"
 W="${VC_IS:-$HOME/visionc_t2t}"
-SONUC="$KIT/sonuc"
+SONUC="$KIT/results"
 mkdir -p "$W/bin" "$SONUC"
 SEVIYELER="${VC_SEVIYE:-7}"
 for s in $SEVIYELER; do case "$s" in [0-9]) ;; *) echo "VC_SEVIYE yalniz 0-9 rakamlari olabilir: $SEVIYELER"; exit 1 ;; esac; done
@@ -181,7 +181,7 @@ def izle(W, SONUC, tur, olcpid, log, sev):
     N = bazsay(W); ad = {'jc': 'JARVIS3 sıkıştırma', 'jd': 'JARVIS3 açma'}.get(tur) or \
         (f'VisionC -{tur[2:]} ' + ('sıkıştırma' if tur[1] == 'c' else 'açma'))
     t0 = time.time(); ornek = []; sonraki = t0 + 30
-    # bölge bölge maliyet profili, doğrudan sonuc/profil/'e (iş yarıda kesilse de kalır): JARVIS3 için 5 sn'de bir okuma konumu +
+    # bölge bölge maliyet profili, doğrudan results/profil/'e (iş yarıda kesilse de kalır): JARVIS3 için 5 sn'de bir okuma konumu +
     # çıktı boyu; VisionC bunu kendi günlüğüne yazar, günlüğün kopyası dakikada bir buraya alınır
     P = os.path.join(SONUC, 'profil'); os.makedirs(P, exist_ok=True); prof = None
     if tur == 'jc':
@@ -284,7 +284,7 @@ def hiz(W, SONUC, sn, s, butce, J, V, jargs):
         rap.append(f'Bu makine JARVIS3\'te yayımlanan ölçümün makinesinden (i7-6700, 641 dk) ~{tr(YAYIN_J / tj, 2)} kat hızlı.')
         rap.append(f'Şimdi başlasa tahmini bitiş: ~{saat(time.time() + top)} (JARVIS3 açmasız ~{saat(time.time() + top - tj)}).')
     rap.append('\nNot: ilk dakikaların hızı. Genomun geri kalanında (sentromer tekrarları, dolan tablolar) değişebilir; ±%20-30')
-    rap.append('beklenir. Gerçek koşuda (BASLAT.bat) kit dakikada bir kalan süreyi yeniden hesaplar: sonuc\\ILERLEME.txt.')
+    rap.append('beklenir. Gerçek koşuda (START.bat) kit dakikada bir kalan süreyi yeniden hesaplar: results\\ILERLEME.txt.')
     open(os.path.join(SONUC, 'HIZ_TAHMINI.txt'), 'w').write('\n'.join(rap) + '\n')
     print('\n'.join(rap[basta:]), flush=True)
 if __name__ == '__main__':
@@ -439,7 +439,7 @@ adim_hiz() {
     local butce="${VC_BUTCE:-}"
     if [ -z "$butce" ] && [ -f "$W/jarvis_c.txt" ]; then
         butce=$(( $(sed -n 's/.*tepe_kb=\([0-9]*\).*/\1/p' "$W/jarvis_c.txt") * 1024 )); fi
-    log "hız testi: iki araç T2T'de ~${VC_HIZ_SN:-150} sn koşturulup süre tahmin ediliyor (sonuc/HIZ_TAHMINI.txt)"
+    log "hız testi: iki araç T2T'de ~${VC_HIZ_SN:-150} sn koşturulup süre tahmin ediliyor (results/HIZ_TAHMINI.txt)"
     python3 "$W/izle.py" hiz "$W" "$SONUC" "${VC_HIZ_SN:-150}" "$s" "${butce:-13700000000}" "$J" "$V" -- "${JARGS[@]}" ||
         hata "hız testi"
     log "hız testi bitti: $SONUC/HIZ_TAHMINI.txt"
@@ -449,7 +449,7 @@ adim_hiz() {
 rapor() {
     python3 - "$W" "$SEVIYELER" "$SONUC" <<'EOF' || true
 import os, re, shutil, sys
-W, SEV, SONUC = sys.argv[1], sys.argv[2].split(), sys.argv[3]   # bölge bölge maliyet profilleri -> sonuc/profil/
+W, SEV, SONUC = sys.argv[1], sys.argv[2].split(), sys.argv[3]   # bölge bölge maliyet profilleri -> results/profil/
 P = os.path.join(SONUC, 'profil'); os.makedirs(P, exist_ok=True)
 for d in [W] + sorted(os.path.join(W, x) for x in os.listdir(W) if x.startswith('onceki_')):
     for f in os.listdir(d):
@@ -528,12 +528,12 @@ case "${1:-hepsi}" in
     kur)      adim_kur ;;
     test)     adim_test ;;
     veri)     adim_veri ;;
-    vc_c)     adim_test; for s in $SEVIYELER; do adim_vc_c "$s"; done; log "İŞ BİTTİ: VisionC sıkıştırma (sıradaki: 2_VISIONC_AC.bat)" ;;
-    vc_d)     adim_test; for s in $SEVIYELER; do adim_vc_d "$s"; done; log "İŞ BİTTİ: VisionC açma (sıradaki: 3_JARVIS3_SIKISTIR.bat)" ;;
+    vc_c)     adim_test; for s in $SEVIYELER; do adim_vc_c "$s"; done; log "İŞ BİTTİ: VisionC sıkıştırma (sıradaki: 2_VISIONC_DECOMPRESS.bat)" ;;
+    vc_d)     adim_test; for s in $SEVIYELER; do adim_vc_d "$s"; done; log "İŞ BİTTİ: VisionC açma (sıradaki: 3_JARVIS3_COMPRESS.bat)" ;;
     visionc)  adim_test; for s in $SEVIYELER; do adim_vc_c "$s"; adim_vc_d "$s"; done ;;
-    jarvis_c) adim_test; adim_jarvis_c; log "İŞ BİTTİ: JARVIS3 sıkıştırma (sıradaki: 4_JARVIS3_AC.bat)" ;;
+    jarvis_c) adim_test; adim_jarvis_c; log "İŞ BİTTİ: JARVIS3 sıkıştırma (sıradaki: 4_JARVIS3_DECOMPRESS.bat)" ;;
     sikistir) adim_test; for s in $SEVIYELER; do adim_vc_c "$s"; done; adim_jarvis_c
-              log "İŞ BİTTİ: iki sıkıştırma (VisionC, JARVIS3; sıradaki: 2_VISIONC_AC.bat ve 4_JARVIS3_AC.bat)"; rapor ;;
+              log "İŞ BİTTİ: iki sıkıştırma (VisionC, JARVIS3; sıradaki: 2_VISIONC_DECOMPRESS.bat ve 4_JARVIS3_DECOMPRESS.bat)"; rapor ;;
     jarvis_d) adim_test; adim_jarvis_d; log "İŞ BİTTİ: JARVIS3 açma (dört iş tamam)" ;;
     rapor)    rapor ;;
     *) echo "kullanım: bash t2t.sh [hepsi|hiz|kur|test|veri|vc_c|vc_d|jarvis_c|jarvis_d|sikistir|visionc|rapor]"; exit 1 ;;
