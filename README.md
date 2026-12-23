@@ -103,36 +103,35 @@ release of that date and the same preprocessing, and reproduced its published re
 - JARVIS3 was measured on a different day with a browser open, so its times are approximate
   (`results/t2t_kit_result.txt`). Byte counts do not depend on the machine.
 
-### Chromosome 21, all tools in the same run
+### Chromosome 21, all tools on the same machine
 
-Human chromosome 21 (38 M bases). All tools were measured on the same machine in the same run: a 2-core virtual machine with
-nothing else running, 15 December 2026. VisionC's file sizes are those of the current version; its times and memory are those
-of that day's build. Rows are sorted by file size so that the closest levels sit next to each other; the VisionC rows were
-decompressed and compared with the original:
+Human chromosome 21 (38 M bases). All tools were measured one after another on the same machine: a 2-core virtual machine with
+nothing else running, 23 December 2026. Every VisionC and JARVIS3 level was run at least twice; the table gives the fastest
+time. Rows are sorted by file size so that the closest levels sit next to each other; the VisionC rows were decompressed and
+compared with the original:
 
 | Tool and level | Bytes | bits/base | Compression | Memory |
 |---|---|---|---|---|
 | VisionC `-0` (2 bits, no pattern search) | 9,509,679 | 2.0000 | 0.1 s | 11 MB |
-| VisionC `-1` | 8,260,447 | 1.7373 | 2.4 s | 42 MB |
-| JARVIS3 -l 16 | 7,776,574 | 1.6355 | 12.1 s | 206 MB |
-| JARVIS3 -l 26 | 7,425,925 | 1.5618 | 43.6 s | 3,960 MB |
-| **VisionC `-2` (default)** | **7,387,885** | **1.5538** | **6.3 s** | **117 MB** |
-| VisionC `-3` ¹ | 7,254,945 | 1.5258 | — | 310 MB |
-| JARVIS3 -l 33 | 7,228,868 | 1.5203 | 155 s | 1,294 MB |
-| JARVIS3 -l 36 (its best level) | 7,208,796 | 1.5161 | 456 s | 5,338 MB |
-| VisionC `-4` | 7,144,494 | 1.5026 | 161 s | 621 MB |
-| **VisionC `-5`** | **7,133,955** | **1.5004** | **258 s** | **749 MB** |
+| VisionC `-1` | 8,260,447 | 1.7373 | 1.9 s | 42 MB |
+| JARVIS3 -l 16 | 7,776,574 | 1.6355 | 10.7 s | 206 MB |
+| JARVIS3 -l 26 | 7,425,925 | 1.5618 | 38.8 s | 3,960 MB |
+| **VisionC `-2` (default)** | **7,387,885** | **1.5538** | **5.7 s** | **117 MB** |
+| VisionC `-3` | 7,254,945 | 1.5258 | 9.8 s | 310 MB |
+| JARVIS3 -l 33 | 7,228,868 | 1.5203 | 144 s | 1,294 MB |
+| JARVIS3 -l 36 (its best level) | 7,208,796 | 1.5161 | 432 s | 5,338 MB |
+| VisionC `-4` | 7,144,494 | 1.5026 | 126 s | 621 MB |
+| **VisionC `-5`** | **7,133,955** | **1.5004** | **197 s** | **749 MB** |
 
-- **`-2` ↔ JARVIS3 -l 26:** the `-2` file is 0.5% smaller; ~7× faster, ~34× less memory. 5.0% smaller than -l 16.
-- **`-3` ↔ JARVIS3 -l 33:** the `-3` file is 0.36% larger; in that run -l 33 took ~25× the time of `-2`, `-3` takes about
-  twice. ¹ `-3` was not in that run; on the laptop it took 1.85× the time of `-2` on this chromosome (8.5 s against 4.6 s);
-  its memory is from the laptop.
-- **`-4` / `-5` ↔ JARVIS3 -l 36:** `-4` is 0.89% and `-5` 1.04% smaller; `-5` is ~1.8× faster with ~7× less memory.
-- Other tools in the same run (bits/base, compression time): GeCo3 -l 8 1.5806 (92 s); NAF --level 22 1.7755 (32 s); zstd
-  -19 1.7752 (57 s); xz -9e 1.7757 (66 s); bzip2 -9 2.0590 (3.1 s). The memory of `-0` and `-1` comes from the level table
-  (at such small values the comparison script shows its own ~89 MB baseline). Times vary by ±10% from run to run.
-- Raw rows: `results/comparison.csv` (VisionC's rows there are from that day's build, where `-4` and `-5` were numbered `-5`
-  and `-6`).
+- **`-2` ↔ JARVIS3 -l 26:** the `-2` file is 0.5% smaller; ~7× faster, ~34× less memory. It is 5.0% smaller than -l 16, in about
+  half the time.
+- **`-3` ↔ JARVIS3 -l 33:** the `-3` file is 0.36% larger; ~15× faster, ~4× less memory.
+- **`-4` / `-5` ↔ JARVIS3 -l 36:** `-4` is 0.89% smaller, ~3.4× faster with ~9× less memory; `-5` is 1.04% smaller, ~2.2× faster
+  with ~7× less memory.
+- Other tools (bits/base, compression time, one run each): GeCo3 -l 8 1.5806 (83 s); NAF --level 22 1.7755 (20 s); zstd -19
+  1.7752 (45 s); xz -9e 1.7757 (66 s); bzip2 -9 2.0590 (2.4 s). The memory of `-0` and `-1` comes from the level table (at such
+  small values the comparison script shows its own ~90 MB baseline).
+- Raw rows, slower runs included: `results/comparison.csv` (rows of 23 December 2026).
 
 ### Other data
 
@@ -412,35 +411,34 @@ işlemeyle aynı dizüstünde koşturuldu ve yayımlanan sonucunu tekrar üretti
 - JARVIS3 ayrı bir günde, makinede tarayıcı açıkken ölçüldü; süreleri yaklaşık (`results/t2t_kit_result.txt`). Bayt sayıları
   makineden bağımsızdır.
 
-### Kromozom 21, bütün araçlar aynı koşuda
+### Kromozom 21, bütün araçlar aynı makinede
 
-İnsan kromozomu 21 (38 M baz). Bütün araçlar aynı makinede, aynı koşuda ölçüldü: 2 çekirdekli sanal makine, makinede başka iş
-yokken, 15 Aralık 2026. VisionC'nin dosya boyları güncel sürümün, süre ve belleği o günkü derlemenin. Satırlar, en yakın
-seviyeler yan yana gelecek biçimde dosya boyuna göre sıralı; VisionC satırları açılıp özgün diziyle karşılaştırıldı:
+İnsan kromozomu 21 (38 M baz). Bütün araçlar aynı makinede art arda ölçüldü: 2 çekirdekli sanal makine, makinede başka iş
+yokken, 23 Aralık 2026. VisionC'nin ve JARVIS3'ün her seviyesi en az iki kez koşturuldu; tabloda en kısa süre var. Satırlar, en
+yakın seviyeler yan yana gelecek biçimde dosya boyuna göre sıralı; VisionC satırları açılıp özgün diziyle karşılaştırıldı:
 
 | Araç ve seviye | Bayt | bit/baz | Sıkıştırma | Bellek |
 |---|---|---|---|---|
 | VisionC `-0` (2 bit, desen aramaz) | 9.509.679 | 2,0000 | 0,1 s | 11 MB |
-| VisionC `-1` | 8.260.447 | 1,7373 | 2,4 s | 42 MB |
-| JARVIS3 -l 16 | 7.776.574 | 1,6355 | 12,1 s | 206 MB |
-| JARVIS3 -l 26 | 7.425.925 | 1,5618 | 43,6 s | 3.960 MB |
-| **VisionC `-2` (varsayılan)** | **7.387.885** | **1,5538** | **6,3 s** | **117 MB** |
-| VisionC `-3` ¹ | 7.254.945 | 1,5258 | — | 310 MB |
-| JARVIS3 -l 33 | 7.228.868 | 1,5203 | 155 s | 1.294 MB |
-| JARVIS3 -l 36 (en iyi seviyesi) | 7.208.796 | 1,5161 | 456 s | 5.338 MB |
-| VisionC `-4` | 7.144.494 | 1,5026 | 161 s | 621 MB |
-| **VisionC `-5`** | **7.133.955** | **1,5004** | **258 s** | **749 MB** |
+| VisionC `-1` | 8.260.447 | 1,7373 | 1,9 s | 42 MB |
+| JARVIS3 -l 16 | 7.776.574 | 1,6355 | 10,7 s | 206 MB |
+| JARVIS3 -l 26 | 7.425.925 | 1,5618 | 38,8 s | 3.960 MB |
+| **VisionC `-2` (varsayılan)** | **7.387.885** | **1,5538** | **5,7 s** | **117 MB** |
+| VisionC `-3` | 7.254.945 | 1,5258 | 9,8 s | 310 MB |
+| JARVIS3 -l 33 | 7.228.868 | 1,5203 | 144 s | 1.294 MB |
+| JARVIS3 -l 36 (en iyi seviyesi) | 7.208.796 | 1,5161 | 432 s | 5.338 MB |
+| VisionC `-4` | 7.144.494 | 1,5026 | 126 s | 621 MB |
+| **VisionC `-5`** | **7.133.955** | **1,5004** | **197 s** | **749 MB** |
 
-- **`-2` ↔ JARVIS3 -l 26:** `-2`'nin dosyası %0,5 küçük; ~7 kat hızlı, ~34 kat az bellek. -l 16'dan %5,0 küçük.
-- **`-3` ↔ JARVIS3 -l 33:** `-3`'ün dosyası %0,36 büyük; o koşuda -l 33 `-2`'nin ~25 katı sürdü, `-3` yaklaşık iki katı
-  sürer. ¹ `-3` o koşuda yoktu; dizüstünde bu kromozomda `-2`'nin 1,85 katı sürdü (4,6 s'ye karşı 8,5 s); belleği
-  dizüstü ölçümü.
-- **`-4` / `-5` ↔ JARVIS3 -l 36:** `-4` %0,89, `-5` %1,04 küçük; `-5` ~1,8 kat hızlı, ~7 kat az bellek.
-- Aynı koşuda öteki araçlar (bit/baz, sıkıştırma süresi): GeCo3 -l 8 1,5806 (92 s); NAF --level 22 1,7755 (32 s); zstd -19
-  1,7752 (57 s); xz -9e 1,7757 (66 s); bzip2 -9 2,0590 (3,1 s). `-0` ve `-1`'in belleği seviye tablosundan (kıyas betiğinin
-  ölçümü bu kadar küçük değerlerde kendi ~89 MB'lık tabanını gösteriyor). Süreler koşudan koşuya ±%10 oynar.
-- Ham satırlar: `results/comparison.csv` (oradaki VisionC satırları o günkü derlemenin; `-4` ve `-5` orada `-5` ve `-6` diye
-  numaralı).
+- **`-2` ↔ JARVIS3 -l 26:** `-2`'nin dosyası %0,5 küçük; ~7 kat hızlı, ~34 kat az bellek. -l 16'dan %5,0 küçük, yaklaşık yarı
+  sürede.
+- **`-3` ↔ JARVIS3 -l 33:** `-3`'ün dosyası %0,36 büyük; ~15 kat hızlı, ~4 kat az bellek.
+- **`-4` / `-5` ↔ JARVIS3 -l 36:** `-4` %0,89 küçük, ~3,4 kat hızlı, ~9 kat az bellek; `-5` %1,04 küçük, ~2,2 kat hızlı, ~7 kat
+  az bellek.
+- Öteki araçlar (bit/baz, sıkıştırma süresi, birer koşu): GeCo3 -l 8 1,5806 (83 s); NAF --level 22 1,7755 (20 s); zstd -19
+  1,7752 (45 s); xz -9e 1,7757 (66 s); bzip2 -9 2,0590 (2,4 s). `-0` ve `-1`'in belleği seviye tablosundan (kıyas betiğinin
+  ölçümü bu kadar küçük değerlerde kendi ~90 MB'lık tabanını gösteriyor).
+- Ham satırlar, yavaş koşular dahil: `results/comparison.csv` (23 Aralık 2026 satırları).
 
 ### Başka veriler
 

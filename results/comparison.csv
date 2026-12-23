@@ -243,3 +243,31 @@ zaman,veri,veri_sha,n_baz,arac,ayar,surum,bayt,bit_baz,sikistirma_sn,acma_sn,sik
 2026-12-15 08:35,chr21,eeab359a0e89ecc0,38038571,visionc,-5,visionc.c:644b52ca6e,7211891,1.5168,160.7,182.8,621,622,OK,Intel(R) Xeon(R) Processor @ 2.30GHz x2 8GB
 2026-12-15 08:44,chr21,eeab359a0e89ecc0,38038571,visionc,-6,visionc.c:644b52ca6e,7199629,1.5142,257.8,290.5,749,750,OK,Intel(R) Xeon(R) Processor @ 2.30GHz x2 8GB
 2026-12-15 09:17,chr21,eeab359a0e89ecc0,38038571,visionc,-7,visionc.c:644b52ca6e,7191483,1.5125,1511.8,424.2,2241,2206,OK,Intel(R) Xeon(R) Processor @ 2.30GHz x2 8GB
+2026-12-23 16:14,chr21,eeab359a0e89ecc0,38038571,jarvis3,-l 16,jarvis3:519b431095,7776574,1.6355,14.2,,206,,doğrulanmadı,Intel(R) Xeon(R) Processor @ 2.30GHz x2 16GB
+2026-12-23 16:15,chr21,eeab359a0e89ecc0,38038571,jarvis3,-l 26,jarvis3:519b431095,7425925,1.5618,48.2,,3960,,doğrulanmadı,Intel(R) Xeon(R) Processor @ 2.30GHz x2 16GB
+2026-12-23 16:19,chr21,eeab359a0e89ecc0,38038571,jarvis3,-l 33,jarvis3:519b431095,7228868,1.5203,209.3,,1294,,doğrulanmadı,Intel(R) Xeon(R) Processor @ 2.30GHz x2 16GB
+2026-12-23 16:26,chr21,eeab359a0e89ecc0,38038571,jarvis3,-l 36,jarvis3:519b431095,7208796,1.5161,467.4,,5338,,doğrulanmadı,Intel(R) Xeon(R) Processor @ 2.30GHz x2 16GB
+2026-12-23 16:29,chr21,eeab359a0e89ecc0,38038571,geco3,-l 8,geco3:6d5c4f45ee,7515296,1.5806,82.5,82.0,1827,1827,OK,Intel(R) Xeon(R) Processor @ 2.30GHz x2 16GB
+2026-12-23 16:29,chr21,eeab359a0e89ecc0,38038571,naf,--level 22,naf:2c8684c17d,8442029,1.7755,20.0,0.0,3267,21,OK,Intel(R) Xeon(R) Processor @ 2.30GHz x2 16GB
+2026-12-23 16:30,chr21,eeab359a0e89ecc0,38038571,zstd,-19 --long=27,Zstandard_CLI_(64-bit)_v1.5.5,8440791,1.7752,45.3,0.0,137,90,OK,Intel(R) Xeon(R) Processor @ 2.30GHz x2 16GB
+2026-12-23 16:31,chr21,eeab359a0e89ecc0,38038571,xz,-9e,xz_(XZ_Utils)_5.4.5,8443244,1.7757,65.6,0.4,329,90,OK,Intel(R) Xeon(R) Processor @ 2.30GHz x2 16GB
+2026-12-23 16:31,chr21,eeab359a0e89ecc0,38038571,bzip2,-9,a_block-sorting_file_compressor.__Version_1.0.8,9790211,2.0590,2.4,1.5,90,90,OK,Intel(R) Xeon(R) Processor @ 2.30GHz x2 16GB
+2026-12-23 16:31,chr21,eeab359a0e89ecc0,38038571,visionc,-0,visionc.c:7a2c61c4d5,9509679,2.0000,0.1,0.2,90,90,OK,Intel(R) Xeon(R) Processor @ 2.30GHz x2 16GB
+2026-12-23 16:31,chr21,eeab359a0e89ecc0,38038571,visionc,-1,visionc.c:7a2c61c4d5,8260447,1.7373,1.9,2.3,90,90,OK,Intel(R) Xeon(R) Processor @ 2.30GHz x2 16GB
+2026-12-23 16:32,chr21,eeab359a0e89ecc0,38038571,visionc,-2,visionc.c:7a2c61c4d5,7387885,1.5538,6.2,5.7,117,117,OK,Intel(R) Xeon(R) Processor @ 2.30GHz x2 16GB
+2026-12-23 16:32,chr21,eeab359a0e89ecc0,38038571,visionc,-3,visionc.c:7a2c61c4d5,7254945,1.5258,10.2,10.8,310,310,OK,Intel(R) Xeon(R) Processor @ 2.30GHz x2 16GB
+2026-12-23 16:36,chr21,eeab359a0e89ecc0,38038571,visionc,-4,visionc.c:7a2c61c4d5,7144494,1.5026,126.0,127.4,621,623,OK,Intel(R) Xeon(R) Processor @ 2.30GHz x2 16GB
+2026-12-23 16:43,chr21,eeab359a0e89ecc0,38038571,visionc,-5,visionc.c:7a2c61c4d5,7133955,1.5004,211.9,201.2,749,751,OK,Intel(R) Xeon(R) Processor @ 2.30GHz x2 16GB
+2026-12-23 16:43,chr21,eeab359a0e89ecc0,38038571,visionc,-2,visionc.c:7a2c61c4d5,7387885,1.5538,5.7,5.9,118,117,OK,Intel(R) Xeon(R) Processor @ 2.30GHz x2 16GB
+2026-12-23 16:44,chr21,eeab359a0e89ecc0,38038571,visionc,-3,visionc.c:7a2c61c4d5,7254945,1.5258,9.8,10.5,310,310,OK,Intel(R) Xeon(R) Processor @ 2.30GHz x2 16GB
+2026-12-23 16:44,chr21,eeab359a0e89ecc0,38038571,jarvis3,-l 16,jarvis3:519b431095,7776574,1.6355,10.7,,206,,doğrulanmadı,Intel(R) Xeon(R) Processor @ 2.30GHz x2 16GB
+2026-12-23 16:45,chr21,eeab359a0e89ecc0,38038571,jarvis3,-l 26,jarvis3:519b431095,7425925,1.5618,38.8,,3960,,doğrulanmadı,Intel(R) Xeon(R) Processor @ 2.30GHz x2 16GB
+2026-12-23 16:47,chr21,eeab359a0e89ecc0,38038571,jarvis3,-l 33,jarvis3:519b431095,7228868,1.5203,157.0,,1294,,doğrulanmadı,Intel(R) Xeon(R) Processor @ 2.30GHz x2 16GB
+2026-12-23 16:47,chr21,eeab359a0e89ecc0,38038571,visionc,-2,visionc.c:7a2c61c4d5,7387885,1.5538,5.8,5.9,117,117,OK,Intel(R) Xeon(R) Processor @ 2.30GHz x2 16GB
+2026-12-23 16:48,chr21,eeab359a0e89ecc0,38038571,visionc,-3,visionc.c:7a2c61c4d5,7254945,1.5258,9.9,10.4,310,310,OK,Intel(R) Xeon(R) Processor @ 2.30GHz x2 16GB
+2026-12-23 16:50,chr21,eeab359a0e89ecc0,38038571,jarvis3,-l 33,jarvis3:519b431095,7228868,1.5203,143.9,,1294,,doğrulanmadı,Intel(R) Xeon(R) Processor @ 2.30GHz x2 16GB
+2026-12-23 16:58,chr21,eeab359a0e89ecc0,38038571,jarvis3,-l 36,jarvis3:519b431095,7208796,1.5161,432.4,,5338,,doğrulanmadı,Intel(R) Xeon(R) Processor @ 2.30GHz x2 16GB
+2026-12-23 16:58,chr21,eeab359a0e89ecc0,38038571,visionc,-0,visionc.c:7a2c61c4d5,9509679,2.0000,0.1,,19,,doğrulanmadı,Intel(R) Xeon(R) Processor @ 2.30GHz x2 16GB
+2026-12-23 16:58,chr21,eeab359a0e89ecc0,38038571,visionc,-1,visionc.c:7a2c61c4d5,8260447,1.7373,2.0,,44,,doğrulanmadı,Intel(R) Xeon(R) Processor @ 2.30GHz x2 16GB
+2026-12-23 17:00,chr21,eeab359a0e89ecc0,38038571,visionc,-4,visionc.c:7a2c61c4d5,7144494,1.5026,130.5,,621,,doğrulanmadı,Intel(R) Xeon(R) Processor @ 2.30GHz x2 16GB
+2026-12-23 17:03,chr21,eeab359a0e89ecc0,38038571,visionc,-5,visionc.c:7a2c61c4d5,7133955,1.5004,196.6,,749,,doğrulanmadı,Intel(R) Xeon(R) Processor @ 2.30GHz x2 16GB
