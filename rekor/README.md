@@ -38,15 +38,16 @@ veriyor (tablodaki satırı 539.129.963).
   olasılığı veriyor; her akışta son 512 bazı görüyor. Ağırlıklar bu genom üzerinde GPU'da eğitildi ve boyuta sayıldı
   (`r1v.gkw`, bf16).
 - **Açma yalnız CPU'da ve belirlenimci:** bf16 ağırlık, int8 anahtar/değer önbelleği, libm yok (`-ffp-contract=off`).
-- Kazanç: akış VisionC'nin 16 akışlı hâlinden %5,9 küçük (515,0 / 547,1 MB); ağırlık dahil, VisionC `-5`'in tek akışlı en iyi
-  sonucundan (542.468.480) %3,8 küçük.
+- Kazanç: akış VisionC'nin 16 akışlı hâlinden %5,9 küçük (515,0 / 547,1 MB); ağırlık dahil, VisionC 0.15.2'nin tek akışlı en iyi
+  sonucundan (542.468.480) %3,8, bugünkü `-5`'ten (532.563.940) %2,0 küçük.
 
 ## Hız ve bellek
 
-- **Kodlama:** 64 çekirdekli AMD EPYC 7B12, 64 işçi, ~13,5 saat (önce VisionC'nin tahmin dökümü üretilir).
+- **Kodlama:** 64 çekirdekli AMD EPYC 7B12, 64 işçi, ~13,5 saat (önce VisionC'nin tahmin dökümü üretilir; ağın eğitimi bu
+  süreye dahil değil).
 - **Açma:** 8 çekirdekli Ryzen 7 9800X3D, ortalama 18.117 baz/s, 47,8 saat; ~18 GB RAM.
 
-Karşılaştırma için VisionC `-5` tek başına aynı genomu tek çekirdekte 358 dakikada, 10,5 GiB bellekle sıkıştırıyor.
+Karşılaştırma için VisionC `-5` tek başına aynı genomu tek çekirdekte 337 dakikada, 11,3 GiB bellekle sıkıştırıyor.
 
 ## Açmak ve doğrulamak (Linux, gcc + OpenMP)
 
@@ -79,9 +80,13 @@ sürerken parçaları sırayla açan makine).
   `1059eaad18893a6f9cf9a5e18d048ff16f331805657300c01e87f38c2ca5732c`; kodlamada kullanılan modelle aynı.
   Parçaların ardışık sha256'sı (başlıktan sonraki gövde) kodlayıcıdakiyle aynı:
   `1f0ac4704c8f388b324071b26e8b55db80e67764190d7cb2b387bb14021affc7`.
-- Planlanan: yayımlanan dosyalardan, orijinal genomun bulunmadığı başka bir makinede bağımsız açma.
+- Yayımlanan dosyalardan ikinci tam açma (21–23 Aralık 2026): `bayrak.gk2` ile `r1v.gkw` tek dosyada birleştirildi ve kodlayan
+  makineden ayrı, kiralık bir makinede (AMD Ryzen 7 9800X3D, 8 iş parçacığı, yalnız CPU), buradaki kaynakları içeren tek
+  dosyalık bir açıcıyla baştan sona açıldı: 167.833 saniye (46 saat 37 dakika, ortalama 18.574 baz/s), fark 0. Açılan dizinin
+  sha256'ları yukarıdakilerle aynı (0–3 baytları `d6642ddb…`, ACGT metni `a6e4a745…`). Kullanılan betik,
+  karşılaştırma için resmî genomu ancak açma bittikten sonra indiriyor.
 
 ## VisionC ile ilişkisi
 
 Bu bir VisionC seviyesi değil; VisionC'nin modelini taban olarak kullanan ayrı bir araç. VisionC'nin kendisi
-(`kod/visionc.c`) bu klasöre bağlı değil; en iyi oran seviyesi `-5` aynı genomu tek başına 542.468.480 bayta sıkıştırıyor.
+(`src/visionc.c`) bu klasöre bağlı değil; en iyi oran seviyesi `-5` aynı genomu tek başına 532.563.940 bayta sıkıştırıyor.

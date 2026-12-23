@@ -1,4 +1,286 @@
+# VisionC file format VSC7 (1.0 candidate)
+
+**English** · [Türkçe](#visionc-dosya-biçimi-vsc7-10-adayı)
+
+All numbers are little-endian. `vu` = unsigned LEB128 (7 bits per byte, low bits first, at most 10 bytes).
+`zz` = the zigzag `vu` of a signed integer (0, −1, 1, −2 … → 0, 1, 2, 3 …).
+
+## 1. Header
+
+| Field | Type | Description |
+|---|---|---|
+| magic | 4 bytes | `VSC7` |
+| format | u8 | 3 = 2-bit DNA stream; 4 = fast core; 6 = main model, also mode 1 and mode 2 (below); 7 = main model + verified candidates and seed pattern (0.17). Any other value is invalid |
+| mode | u8 | 0 = FASTA/DNA parsing, 1 = raw (general text model), 2 = store (uncompressed) |
+| size | vu | size of the original file in bytes (< 2^32 − 16) |
+| digest | u64 | FNV-1a 64 digest of the original file (offset basis 0xcbf29ce484222325, prime 0x100000001b3) |
+
+**Format.** Says which coder wrote the DNA stream: 3 = level 0 (flag b3), 4 = levels 1, 2 and 3 (flag b4), 6 = main model
+(levels 4 and 5; also the removed level 3 of 0.17), text mode (mode 1), store mode (mode 2) and files without any base;
+7 = main model + verified candidates (since 0.17, in the levels of the main model when n ≥ 2^20 bases; shorter sequences are
+written in format 6 and the file is identical to 0.16's). 0, 1, 2 and 5 were used in development versions; the decoder rejects
+them and they will not be reused. The 0.18 decoder opens every file of 0.16 and 0.17; 0.16 does not know format 7 or ids 3 and 4
+of format 4, and 0.17 does not know ids 5 and 6 of format 4 (from 0.18, level 3).
+
+**mode 2:** followed by the `size` bytes of the original file.
+**mode 1:** followed by the whole file as a single stream coded with the text model (§4), up to the end of the file.
+**mode 0:**
+
+| Field | Type | Description |
+|---|---|---|
+| flags | u8 | b0 = the last line has a line ending; b1 = the main line ending is CRLF; b2 = the model settings are those of `-5` (short form; `-6` in 0.15, and the command-line default until 0.16); b3 = 2-bit DNA stream (format 3 only, b2 = 0); b4 = fast core (format 4 only, b2 = b3 = 0); b5 = corrective network on (format 6 or 7 only, with b2 = 1) |
+| n | vu | number of bases in the DNA stream (ACGT/acgt) |
+| fast core | | only if n > 0 and b4 = 1: id (u8, 0…6); for ids 0, 4 and 6 the explicit setting fields; for ids 3 and 4 then the seed pattern; for ids 5 and 6 then the fields of the strong core (below). In this case the next five rows are absent |
+| tables | 4 × u8 | only if n > 0, b3 = 0 and b4 = 0: HBH, K2B, MTB, R1B (table sizes in bits) |
+| seed pattern | u8 [+ u32] | only if the format is 7 and n > 0, right after R1B (also when b2 = 1): SPW (span); if SPW > 0, then SPM (u32). See below |
+| model settings | | only if n > 0, b2 = 0, b3 = 0 and b4 = 0: tree type (`c`/`z`), tree order (4 × 2 bits), ir, model flags (b0 repeat sets, b1 SSE, b2 indel, b3 network, b4 replacement), K2, K2S, MX, NLIM, NH, RK, S11, PA4, PB4 (u8), RMAX (vu), RG, RBETA, RLIM, IND_T, LWINIT, LR, LR2, NLR (8 × zz) |
+| regime fields | | only if n > 0, b2 = 0, b3 = 0 and b4 = 0, after the model settings: YER (u8), OZ (vu, ≤ 2047), YR (5 × u8), HAR, HAR2, GCR (u8), HAE[3], HAE2[3], GCE[3] (9 × vu) |
+| verification fields | | only if the format is 7, n > 0 and b2 = 0, after the regime fields: DGVT (u8, threshold 1…32), DGNT (u8, 0…8), DGM0 (u8, 0…32), DGGAM (zz, Q16, 0…4·65536), DGLMAX (zz, Q16, LMIN…0) |
+| directory of the 4 streams | | in this order: headers, layout, exceptions, mask; for each, the raw size (vu) and, if the raw size > 0, the compressed size (vu) |
+
+**2-bit DNA stream (b3 = 1, level 0).** There are no model fields. The four streams are stored raw: compressed size = raw size,
+followed by the bytes of the stream as they are. After the streams, the rest of the file is exactly ⌈n/4⌉ bytes: each byte holds
+4 bases, the first base in the top two bits (A = 0, C = 1, G = 2, T = 3); unused bits of the last byte are 0 (the decoder treats
+any other value as corrupt). At level 0, files that are not DNA are stored with mode 2 (as they are).
+
+**Fast core (b4 = 1, levels 1, 2 and 3).** A lean DNA model separate from the main model; the four streams are compressed with the
+text model (§4) as in the main model, and the DNA stream runs to the end of the file. If the `id` is 1 or 2, the settings are the
+defaults of that level and the table sizes are derived from n: lg = the smallest integer with 2^lg ≥ n (0…40); highest order =
+⌊(lg + 1) / 2⌋ + 1, clamped to 6…11 (u); index bits IB = lg + 1, clamped to 16…24; hash table bits HB = IB. Common settings:
+RK 12, DW 16, DT 9, reverse complement on, tree 2, LIM 15, CL 24, SMR 6. Id 1: three context models, orders 1, ⌊(1 + u) / 2⌋, u;
+no pointers, no correction table, VT 22, MSH 15. Id 2: four context models, orders 1, 1 + ⌊3(u − 1) / 10⌋, 1 + ⌊7(u − 1) / 10⌋, u;
+6 pointers, correction table on, VT 24, MSH 16. (On a large sequence u = 11: id 1 → 1, 6, 11; id 2 → 1, 4, 8, 11.)
+This rule is part of format 4. `id` 3 is the settings of id 2 + a seed pattern; `id` 4 is the explicit fields of id 0 + a seed
+pattern (both from 0.17; the pattern is described below). If the `id` is 0, the settings are written explicitly:
+
+| Field | Type | Limits |
+|---|---|---|
+| number of models | u8 | 1…4 |
+| orders | u8 per model | 1…32 (order ≤ 12: direct table, 4^order slots; larger: hash table, 2^HB slots) |
+| HB, NP, RK, IB | 4 × u8 | hash table bits and index bits 12…ceiling (ceiling = lg + 3, clamped to 16…30); number of pointers 0…8; seed length 8…32; 2·RK ≥ IB (if equal the index is direct, otherwise hashed) |
+| VT, DW, DT | 3 × u8 | verification threshold 1…32; drop window 1…32; drop threshold 0…DW |
+| flags | u8 | b0 reverse complement, b1 correction table, b2–b3 tree (0, 1, 2) |
+| LIM, CL, MSH, SMR | u8, u16 (big-endian), u8, u8 | counter limit 1…15; probability clamp 0…2047; mixer shift 8…24; hit table shift 1…12 |
+
+Model (full definition: `visionc.c`, `hk_calis`; all arithmetic is integer, shifts are arithmetic):
+
+- **Base → two bits.** Tree 0: first bit {A,T} = 0 / {C,G} = 1, second bit code >> 1; tree 1: the high and the low bit of the
+  code; tree 2: first bit code & 1 ({A,G} = 0 / {C,T} = 1), second bit code >> 1. Every base is coded with two binary decisions:
+  node 0 (first bit), node 1 + first bit (second bit).
+- **Slot (8 bytes).** 16 bits for each of the three nodes: probability (12 bits) << 4 | counter (4 bits), initially 2048 and 0; +
+  a 16-bit check. Update: if the bit is 1, p += ((4095 − p) · RT[counter]) >> 16; if 0, p −= (p · RT[counter] + 65535) >> 16;
+  RT[n] = ⌊655360 / (10n + 16)⌋; p is clamped to [CL, 4095 − CL]; the counter grows up to LIM.
+- **Context model.** In a direct table the index is the last k bases (the newest base in the two lowest bits). In a hash table
+  h = hash(the k − 1 bases before the newest base, k) (the hash function of the main model); group = the top HB − 2 bits of h;
+  slot = 4 · group + newest base; check = ((h >> 8) & 0xFFFF) | 1; a slot whose check does not match is reset and taken over.
+- **Pointers (NP > 0).** After every base, if i ≥ 48: the index entries for the seed of the last RK bases and for the seed of its
+  reverse complement are read in the next step (at the same moment i is written to the entry of the forward seed); the candidate
+  read is verified in the step after that with the match mask of the last 32 bases, and if at least VT bases match, a pointer is
+  created (the mask is the initial value of its hit history). A candidate is skipped if a pointer with the same position and
+  direction already exists; if there is no free place, it replaces the weakest pointer when that pointer has a lower score (the
+  number of hits in the history). A pointer advances one position with every base (moves back in reverse complement) and a hit
+  bit is appended to its history; a pointer is dropped when its hits over the last DW steps fall below DT or when it reaches the
+  start of the sequence. Pointers are kept ordered by score (a single bubble pass per step).
+- **Hit tables.** State of a pointer = tier (0…7) × last 8 outcomes. Tier: if the current run of uninterrupted hits is ≥ 24, then
+  3 (24–31), 4 (32–63), 5 (64–127), 6 (128–255), 7 (≥ 256); otherwise, from the number of hits in bits 8 to 23 of the history,
+  0 (≤ 8), 1 (9–12), 2 (13–15), 3 (16). Two tables (first bit correct; second bit correct given that the first bit was correct),
+  16-bit probabilities, initial values ⌊65535 · (2c + 10) / 27⌋ and ⌊65535 · (6c + 3) / (4c + 20)⌋ (c = number of hits in the last
+  8 outcomes), update 2^−SMR.
+- **Correction table.** Context = (the base predicted by the best pointer, or "none") × its tier × last 2 bases; a 16-bit
+  probability per node, initially 32768, update 2^−5.
+- **Mixer.** Inputs (Q8): ST16[probability] of each model, the ST16 of the correction table, ± ST16[hit probability] for each
+  pointer (at the second node only the pointers that got the first bit right), constant 256. Probability = SQT(Σ weight · input >> 16),
+  clamped to [32, 65503]. Weights are Q16, initially: models 26000, correction table 16000, best pointer 30000, the others
+  15000, constant 0; update weight += (input · error + 2^(MSH−1)) >> MSH, saturating at ±2^24. Weight set: if there is an active
+  pointer, min(count, 3) × the tier of the best pointer, and at the second node also "did the first bit agree with the best
+  pointer"; otherwise the counter of the highest-order model at that node (>> 1 in settings with pointers).
+- **Arithmetic coder.** The same as in the main model (32 bits; at most 1 byte at the end; the decoder reads missing bytes as 0).
+- **Seed pattern (ids 3 and 4).** After the explicit fields (id 4) or the settings of id 2 (id 3): span (u8, 8…32) and mask (u32,
+  little-endian). Conditions: bits 0 and (span − 1) of the mask are 1, bits from span upwards are 0, the number of ones = RK
+  (≤ 31), NP > 0. The index key is gathered from the last span bases, taking those at the distances whose mask bit is 1 (distance
+  0 in the two lowest bits); if 2·RK ≤ IB it is used directly, otherwise hash(key, RK) >> (64 − IB). The alignment of a
+  reverse-complement candidate is b0 = pr − span − 2 (pr − RK − 2 with a contiguous seed). The rest (the 32-base check, VT) is the
+  same.
+
+**Strong fast core (ids 5 and 6; from 0.18, level 3).** The same context models, pointers, hit tables, correction table and
+arithmetic coder as the fast core, plus an index with several slots per bucket and the components in the EK byte. Fields:
+
+- `id` 5: the settings are those of id 2 with these differences: 8 pointers, 4 slots per bucket (S = 4), an SSE context of 6 bases
+  (SSEB = 6), IB = lg − 1 (clamped to 16…24), HB = IB. Then EK (u8) and the seed pattern: span (u8; 0 = contiguous seed, no mask is
+  written) and, if span > 0, the mask (u32, little-endian; same conditions as for ids 3 and 4).
+- `id` 6: the explicit fields of id 0 (same order and limits), then S (u8, 1…16), SSEB (u8, 2…8), EK (u8), seed pattern (as in
+  id 5).
+- In both: NP 1…16; bits b5–b7 of EK are 0. EK: b0 second mixer, b1 SSE, b2 indel, b3 codon model, b4 local composition.
+
+Differences in the model (full definition: `visionc.c`, `hk_calis_gx`):
+
+- **Index.** Each entry holds S positions: a new position is written at the front, the others shift by one and the oldest falls
+  out. All S positions of the entry that is read (separately for the forward seed and for its reverse complement) are verified as
+  candidates with the 32-base mask. The index takes 4 · S · 2^IB bytes.
+- **Indel (b2).** When a pointer misses and at most two of its last four outcomes are hits, the alignments with its position
+  shifted by +1, −1, +2, −2 are tried in this order: if the last 8 bases match exactly at that alignment and no other pointer has
+  the same position and direction, the pointer is moved there; its history becomes the match mask of the last 32 bases at that
+  alignment, and its run becomes the number of uninterrupted hits at the end of the mask.
+- **Input order.** Models, correction table, codon model (3 inputs; b3), local composition (5 inputs; b4), constant, pointers.
+  The initial weight of the codon and local inputs is 0; the others are as in the fast core.
+- **Second mixer (b0).** The same inputs, separate weights (initially those of the first mixer). Weight set: node (3) × last base
+  (4) × error class (4) × "is there an active pointer" (2). The error class comes from the exponential average (2^−6, initially
+  26214) of |bit · 65536 − p| over every binary decision coded: < 9830 → 0, < 19660 → 1, < 26214 → 2, otherwise 3. The mixed sum is
+  the average of the sums of the two mixers (arithmetic shift); each mixer learns from its own probability.
+- **SSE (b1).** Two tables; in each context a piecewise linear curve with 33 knots (16 bits), whose input is the mixed sum
+  (clamped to ±2047, + 2048; top 5 bits knot, low 7 bits weight w), initially SQT((j − 16) · 128). The context of table 1 is the
+  last SSEB bases × node; the context of table 2 is the prediction of the best pointer (or "none") × its tier × min(active
+  pointers, 3) × last base × node (at the second node also "did the first bit agree with the best pointer"). Final probability =
+  (2p + a1 + a2 + 2) >> 2, clamped to [32, 65503]. Update: at the two neighbouring knots d += ((target − d) · weight) >> 13 (target
+  65535 or 0; weights 128 − w and w). If SSE is off, the final probability is p.
+- **Codon model (b3).** The tables of the main model's codon model (orders 2, 3, 5; 7 classes; hypothesis scores), with nodes
+  following the binary tree of this core. Differences: the class is read from the hypothesis chosen with the scores as they were
+  before the previous base; the probability update is 2^−6 and is not clamped; the reverse-complement update to the class of the
+  opposite strand is as in the main model.
+- **Local composition (b4).** Five fast-adapting tables (order 0 at two rates: 2^−4 and 2^−6; orders 1, 2 and 3: 2^−4, 2^−4, 2^−5),
+  16 bits per node, initially 32768. The levels do not turn this on.
+
+The levels (`-0..-5`) only choose these fields; the level number is not written to the file and the decoder does not need to know
+it. `-0` is the 2-bit stream; `-1` and `-2` are the fast core (ids 1 and 2; `-2` is the command-line default; ids 3 and 4 are not
+written by the levels, they are selected only for experiments with `DNACM_HSP`); `-3` is the strong fast core (id 5; from 0.18): EK =
+second mixer + SSE + indel; when n ≥ 2^20 bases the seed pattern is chosen with the rule of the main model (codon pattern if
+2·c3 > c2 + c4, otherwise the general pattern; a contiguous seed on shorter sequences); the codon model (b3) is turned on if the codon
+pattern was chosen or if n < 2^24. `-4` and `-5` are the main model (correction table and codon model on; since 0.17, format 7 with
+verified candidates and a seed pattern when n ≥ 2^20 bases): `-4` RMAX 32, S11 8; `-5` best ratio (RMAX 64, S11 16). `-4` writes the
+full settings block with b2 = 0. From 0.17 to 0.18: the old `-3` (the light setting of the main model: K2 0, MX 2, SSE off, ir 0,
+RMAX 16, S11 8, tables of at most 20 bits, verification threshold 20) was removed and replaced by the strong fast core; `-4` and `-5`
+are the same (the files are byte-identical); files of the old `-3` still open (their settings are in the header). From 0.15 to 0.16:
+the old `-4` (RMAX 16, S11 8, K2 0) was removed, `-5` → `-4`, `-6` → `-5`; the boundary level (`-7`: an encoder that compresses the
+first 64 M bases with a few candidate settings and picks the smallest) is off, waiting for its new design. The format did not
+change; old files open.
+Table sizes (H, K, T) are also the encoder's choice: without `-M` they follow the sequence length (at most 20, 22 or 24 bits), and on
+sequences longer than 268 M bases there is an automatic budget: ~0.75 bytes per base for the tables; for `-5` the budget is 4.395
+bytes per base (H=26 K=28 T=27 on the whole human genome). The seed index fields (RK, R1B, S11) are the encoder's choice: the levels
+use RK 12 and R1B ≤ 22; since 0.17, `-5` without `-M` picks R1B 24 on sequences longer than 2^31 bases (the 12-base seed goes to a
+direct index of 2^24 buckets) and raises the budget by the growth of the index: on the whole human genome H=26 K=28 T=27 R1B=24,
+actual memory ~11.3 GiB. A `-M` budget does not enlarge the index (RK 13 and R1B 26 did not gain on the whole genome; they can be
+set by hand with `DNACM_RK` and `DNACM_R1B`). If 2·RK ≤ R1B, the index is directly addressed.
+Default model settings: `cift:ATCG`, ir 1, all flags 1, K2 20, K2S 1, MX 3, NLIM 255, NH 32, RK 12, S11 16,
+PA4 6, PB4 2, RMAX 64, RG 58982, RBETA 58982, RLIM 589824, IND_T 65536, LWINIT −435412, LR 67109, LR2 33554, NLR 201327.
+
+**Default settings (b2 = 1).** The model settings above + YER 2, OZ 2047, YR 4,6,4,4,5, HAR 6, HAR2 3, GCR 5, HAE = HAE2 =
+9830, 19660, 26214, GCE = 21627, 27525, 34079 (thresholds in Q16); the corrective network (NN) comes from flag b5. With b2 = 0 all
+settings and the regime fields are written explicitly. Each bit of OZ turns on one model component (table below); the mixer inputs
+of a component that is off are 0. In format 7 with b2 = 1 the verification fields are: DGVT from the sequence length (n < 2^24 → 16,
+n < 2^25 → 18, otherwise 20), DGNT 2, DGM0 20, DGGAM 19660, DGLMAX −65536; the seed pattern is written explicitly also when b2 = 1.
+
+**Seed pattern (format 7).** SPW = 0: the key of the short seed index is the last RK bases (as in format 6). SPW > 0 (8…32): from the
+last SPW bases, those at the distances whose bit in SPM is 1 (bit d = the base at distance d from the current base) are gathered in
+order of increasing distance (distance 0 in the two lowest bits) into a key of 2·RK bits. Conditions: bits 0 and (SPW − 1) of SPM
+are 1, bits from SPW upwards are 0, the number of ones = RK. If 2·RK ≤ R1B, bucket = key; otherwise bucket = hash(key, 55) >>
+(64 − R1B), and a candidate is accepted if, at the masked positions, the recorded window equals the current window (forward) or its
+reverse complement (reverse). Search on the reverse strand: the key of the reverse complement of the last SPW bases (same mask).
+Position of the pointer: forward e + 1, reverse e − W (e: the last base of the recorded window; W = SPW or RK).
+
+**Verified candidates (format 7; candidates of both seed indexes).** m = the number of equal bases between the last 32 bases and the
+aligned 32 bases of the candidate (complement and reversed order on the reverse strand). If it cannot be computed (start of the
+sequence, an overlapping reverse copy), the candidate is added without verification, with the initial values of format 6. If
+m < DGVT, the candidate is dropped. Otherwise the hit counters start at nt = ⌊(32 − k)·DGNT / 4⌋, nh = ⌊(m − k)·DGNT / 4⌋ (k = the
+number of bases in the seed: RK or K2); the log2 of the initial weight is l0 = LWINIT, or min(LWINIT + (m − DGM0)·DGGAM, DGLMAX) if
+m > DGM0. When the set is full (RMAX) and replacement is on, the pointer with the smallest l (the first one on a tie) gives its
+place to the candidate if l < l0; otherwise the candidate is dropped.
+
+**The encoder's choices (not part of the format; the decoder applies what is in the header).** Verification is off when n < 2^20
+bases (format 6). `-4` and `-5` use the rule of the short form (the removed `-3` of 0.17 had threshold 20). Pattern: if
+2·c3 > c2 + c4 (c_d = the number of "base[i] = base[i − d]" over the whole sequence), the codon pattern `11011011011011011` (SPM
+0x1B6DB, SPW 17; it skips the third position of the codon), otherwise `1111011001101111` (0xF66F, 16).
+
+**Correction table (OZ b9).** For each repeat set (forward and reverse): the most likely base s, and log2(weight of that base /
+weight of the other three bases) in Q16 (if the set is empty s = 4 and the ratio is −40; if only one base has weight, +40);
+tier = (ratio >> 16) + 2, clamped to 0…7. The set with the larger ratio (forward on a tie) selects table 1, the other one table 2:
+context = (s × 8 + tier) × 16 + last 2 bases; in each context a 16-bit probability per node (initially 32768, update 2^−5). Two
+extra inputs to the three mixers: ST16[probability >> 4].
+
+**Codon model (OZ b10).** Follows the triplet structure of protein-coding sequence; all of its settings are fixed:
+- **Classes.** 0–2: codon position on the forward strand; 3–5: codon position on the reverse strand; 6: non-coding. Seven
+  hypotheses q = 0…6: if q < 6, the class of base i (from i = 0) is ⌊q/3⌋·3 + ((i mod 3) + (q mod 3)) mod 3; if q = 6, class 6.
+- **Tables.** Three orders k = 2, 3, 5; row = (class << 2k) + last k bases (the newest base in the lowest bits); a 16-bit
+  probability per node, initially 32768. Update: p ← p + ((y ? 65535 : 0) − p) >> 6 (arithmetic shift), then clamped to
+  [32, 65503].
+- **Before every base:** the hypothesis with the smallest score is chosen (the lowest number on a tie); its class s is the class of
+  that base. Three extra inputs to the three mixers: ST16[p >> 4] (the probability of the node being coded, from the three rows of
+  class s). The initial weight of these inputs is 0 (0.15 for the other inputs).
+- **After the base is coded, before the context advances:** for every hypothesis, cost = Σ L[p′ >> 4] over the nodes on the path of
+  the coded base (p′ = p if the bit is 1, otherwise 65536 − p; table: order 3, the class of the hypothesis at that base; L[j] =
+  16·65536 − lg2(16j + 8), Q16; lg2 is the integer log2 of the source code); score ← score + (cost − score) >> 6; initial score
+  2·65536. Then the three rows of class s are updated with the coded base.
+- **After the context has advanced, the update of the opposite strand:** for every k (if i ≥ k) the target class is 6 if s = 6,
+  otherwise (1 − ⌊s/3⌋)·3 + (2 − ((s mod 3) − k) mod 3) (mod result 0…2); row = (target << 2k) + the reverse complement of the last
+  k bases; symbol = 3 − base[i − k]; the same update rule. In this way what is learned from the genes on one strand also predicts
+  the genes on the other strand.
+
+| Field | Meaning |
+|---|---|
+| YER | set associativity of the hashed context tables: 1 = a single bucket, overwritten on a mismatch; 2 = two neighbouring buckets (index and index ^ 1), if none matches the one with the smaller root counter is evicted (the even-indexed one on a tie) |
+| OZ b0 | local composition: 5 probabilities adapting at rate 2^-YR[k] (order 0 at two rates, orders 1, 2, 3), 5 extra inputs to the mixer; if YR[k] = 0 that input is 0 |
+| OZ b1 | weight set of mixer 2 × error class of the long window (4) |
+| OZ b2 | weight set of mixer 1 × error class of the short window (4) |
+| OZ b3 | weight set of mixer 3 × local GC class (4) |
+| OZ b4 | weight set of the final-layer mixer × error class of the long window |
+| OZ b5 | context of SSE 2 × error class of the long window |
+| OZ b6 | context of SSE 1 × error class of the short window × local GC class |
+| OZ b7 | context of SSE 2 × local GC class |
+| OZ b8 | SSE 3: context is the last 7 bases; final probability (p + 2·a1 + 2·a2 + 2·a3) / 7 (when off, (p + 2·a1 + 2·a2) / 5) |
+| OZ b9 | correction table (above) |
+| OZ b10 | codon model (above) |
+
+Error average: at every coded bit e ← e + ((|y·65536 − p| − e) >> HAR) (long) and HAR2 (short), initially 26214; class = the first
+interval whose threshold (HAE, HAE2) it stays below. GC average: at every base g ← g + ((65535 if C/G, otherwise 0) − g) >> GCR,
+initially 26870; its class comes from GCE. The classes are computed at the start of a base and used for all bits of that base. All
+shifts are arithmetic. Full definition: `visionc.c`, `run` and `kova_al`.
+
+After the header comes the compressed data of the non-empty streams in order, then the DNA stream up to the end of the file.
+The decoder checks the limits of every field in the header; an inconsistent file counts as "corrupt" (exit code 1).
+
+## 2. Lines (mode 0)
+
+The file is split into lines at `\n`; a `\r` right before the `\n` belongs to the line ending (a `\r` anywhere else is content).
+If the file does not end with `\n`, the last line has no line ending (flag b0 = 0). A line that starts with `>` is a **text line**;
+all others (including empty lines) are **sequence lines**. The bytes of the sequence lines are called **residues**.
+
+## 3. Streams (raw forms; each is compressed separately with the text model of §4)
+
+- **headers:** the content of every text line after the `>` + `\n`, in file order.
+- **layout:** `vu T` (number of text lines); then T + 1 blocks (the sequence lines before the first text line, then those after each
+  text line). Each block: `vu number of runs`, and for each run `vu line length, vu (repeats − 1)`: a run-length coding of the line
+  lengths. Then `vu number of deviations` and the line numbers of the deviations (increasing; the first value from 0, then
+  differences). Deviation: a line whose type of line ending (LF/CRLF) differs from flag b1. Line numbers count text lines +
+  sequence lines.
+- **exceptions:** runs of residue bytes that are not ACGT/acgt: `vu gap` (the number of residues since the end of the previous run),
+  `u8 byte`, `vu (length − 1)`. Positions are counted over all residues.
+- **mask:** upper/lower-case runs of the DNA bases (ACGT/acgt only), in order, starting with upper case (the first run can be 0). The
+  last run is not written (it lasts to the end of the sequence); if the stream is empty, everything is upper case.
+- **DNA:** n bases, 2-bit codes A=0 C=1 G=2 T=3, coded with the VisionC DNA model (`visionc.c`, `run`; `hk_calis` if b4 = 1).
+
+Reconstruction: blocks and text lines are written in order; for every sequence line, as many residues as its length in the layout:
+if the residue is inside an exception run it is that byte, otherwise the next base (upper or lower case according to the mask). Line
+ending: none on the last line if b0 = 0; otherwise `\n` or `\r\n` according to b1 and the list of deviations. The decoder checks that
+all streams are fully consumed, that the counts agree and, at the end, that the digest is the same; if not, no output is written
+(exit code 2). The output is first written to `<target>.vctmp` and renamed on success.
+
+## 4. Text model
+
+Byte-oriented context mixing, bit by bit (most significant bit first); all arithmetic is integer:
+contexts of 0, 1, 2, 3, 4 and 6 bytes (hash tables with 2^bits entries; bits = log2(2 × raw size), between 10 and 22), counter limit
+30, mixer weights are selected by the bit prefix within the byte (256), learning rate 0.015; SSE (256 × 33), final probability
+(p + 3·SSE) / 4. The arithmetic coder is the same as for the DNA stream (32 bits; at most 1 byte at the end; the decoder reads missing
+bytes as 0).
+
+## 5. Checks
+
+- `src/test/portability.sh`: 12 build/architecture variants × 192 files (12 inputs × `-5`, `-0`, `-1`, `-2` and `-3`; 44 setting sets × 3 inputs: levels, `-M` budgets, explicit settings of the fast core and of the strong fast core, settings with model components turned off, verification fields, seed patterns); all files must be byte-identical to the reference and every variant must decompress the reference files correctly.
+- `src/test/fuzz.py`: round trips of random FASTA/binary files and corrupted .vc files (sanitizer build).
+
+---
+
 # VisionC dosya biçimi VSC7 (1.0 adayı)
+
+[English](#visionc-file-format-vsc7-10-candidate) · **Türkçe**
 
 Bütün sayılar küçük-endian. `vu` = işaretsiz LEB128 (7 bit/bayt, düşük bitler önce, en çok 10 bayt).
 `zz` = işaretli tamsayının zigzag'li `vu`'su (0, −1, 1, −2 … → 0, 1, 2, 3 …).
@@ -27,7 +309,7 @@ açar; 0.16 biçim 7'yi ve biçim 4'ün kimlik 3 ve 4'ünü, 0.17 biçim 4'ün k
 |---|---|---|
 | bayrak | u8 | b0 = son satırın satır sonu var; b1 = temel satır sonu CRLF; b2 = model ayarları `-5`'in ayarı (kısa yazım; 0.15'te `-6`, 0.16'ya kadar komut satırının varsayılanıydı); b3 = 2 bit DNA akışı (yalnız biçim 3, b2 = 0); b4 = hızlı çekirdek (yalnız biçim 4, b2 = b3 = 0); b5 = düzeltici ağ açık (yalnız biçim 6 ya da 7 ve b2 = 1) |
 | n | vu | DNA akışındaki baz sayısı (ACGT/acgt) |
-| hızlı çekirdek | | yalnız n > 0 ve b4 = 1 ise: kimlik (u8, 0…6); kimlik 0, 4 ve 6 ise açık ayar alanları; kimlik 3 ve 4 ise ardından tohum deseni; kimlik 5 ve 6 ise güçlü çekirdeğin alanları (aşağıda). Bu durumda sonraki dört satır yoktur |
+| hızlı çekirdek | | yalnız n > 0 ve b4 = 1 ise: kimlik (u8, 0…6); kimlik 0, 4 ve 6 ise açık ayar alanları; kimlik 3 ve 4 ise ardından tohum deseni; kimlik 5 ve 6 ise güçlü çekirdeğin alanları (aşağıda). Bu durumda sonraki beş satır yoktur |
 | tablolar | 4 × u8 | yalnız n > 0, b3 = 0 ve b4 = 0 ise: HBH, K2B, MTB, R1B (tablo bit sayıları) |
 | tohum deseni | u8 [+ u32] | yalnız biçim 7 ve n > 0 ise, R1B'den hemen sonra (b2 = 1 iken de): SPW (açıklık); SPW > 0 ise ardından SPM (u32). Aşağıda |
 | model ayarları | | yalnız n > 0, b2 = 0, b3 = 0 ve b4 = 0 ise: ağaç türü (`c`/`z`), ağaç sırası (4 × 2 bit), ir, model bayrakları (b0 tekrar kümeleri, b1 SSE, b2 indel, b3 ağ, b4 değiştirme), K2, K2S, MX, NLIM, NH, RK, S11, PA4, PB4 (u8), RMAX (vu), RG, RBETA, RLIM, IND_T, LWINIT, LR, LR2, NLR (8 × zz) |

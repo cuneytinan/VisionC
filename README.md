@@ -291,7 +291,7 @@ added later. A boundary level that ignores time (0.15 had a `-7` that tried seve
 for now.
 
 All arithmetic is fixed-point; log2, 2^x, division and the compression curves are tables built with integer algorithms.
-That is why the result is the same everywhere. Full definition of the file format and the model: `src/FORMAT.md` (Turkish)
+That is why the result is the same everywhere. Full definition of the file format and the model: `src/FORMAT.md`
 and `src/visionc.c`.
 
 ## Verification
