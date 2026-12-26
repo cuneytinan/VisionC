@@ -14,6 +14,10 @@
  * tabloları yalnız tamsayı algoritmalarla üretilir (libm kullanılmaz). Bir dosya her derleyici, her optimizasyon düzeyi
  * ve her mimaride (x86-64, ARM64, 32 bit, büyük-endian) bit bit aynı sıkıştırılır ve açılır.
  *
+ * Hız (0.19): ana modelin (seviye 4 ve 5) tekrar kümesi döngüleri, 64 bit x86'da AVX2 varsa (gcc ya da clang; -march=native ya da
+ * -mavx2), 8'li ve 4'lü şeritlerle koşar. Aynı tamsayı sonuçlarını üretir: dosya, düz C yoluyla (AVX2 yoksa ya da -DVC_SKALER)
+ * yazılanla bayt bayt aynıdır. Paketli dizi kopyası ayrıca tutulmaz (bellek dizi boyunun dörtte biri kadar azalır).
+ *
  * Derleme : gcc -O2 -march=native -o visionc visionc.c      (clang, -O0..-O3, -ffast-math: aynı dosya)
  * Kullanım: ./visionc c [-M 13.7G | -H 26 -K 26 -T 26] [-S 1] [-a cift:ATCG] [-i 1] [-q] girdi cikti.vc
  *           ./visionc d [-q] cikti.vc geri
@@ -40,7 +44,15 @@
 #include <sys/mman.h>
 #endif
 
-#define SURUM "0.18"
+#define SURUM "0.19"
+
+/* Tekrar kümelerinin iç döngüleri AVX2 varsa 8'li (dağılımda 4'lü) şeritlerle koşar; her şerit skaler formülün aynısını aynı
+ * genişlikte tamsayılarla hesaplar, sonuç bit bit aynıdır. AVX2 yoksa (ya da -DVC_SKALER ile) skaler yol derlenir. AVX2 yolu yalnız
+ * 64 bit x86'da, gcc ya da clang ile derlenir (küçük uçlu bellek düzenine ve o derleyicilerin yerleşiklerine dayanır). */
+#if defined(__AVX2__) && defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__)) && !defined(VC_SKALER)
+#include <immintrin.h>
+#define VC_AVX2 1
+#endif
 
 /* -DZAMAN ile derlenirse bölüm bölüm işlemci döngüsü ölçümü (yalnız x86; normal derlemede kod üretmez) */
 #ifdef ZAMAN
@@ -213,9 +225,9 @@ typedef struct {
     int64_t pos[RCAP];
     int32_t l[RCAP], y[RCAP], lqh[RCAP], lqm[RCAP];
     uint32_t q[RCAP], v[RCAP];
-    uint16_t nh[RCAP], nt[RCAP];
+    uint32_t nh[RCAP], nt[RCAP];                  /* değerler 16 bite sığar (65535'te yarılanır); alan 32 bit: şeritler eş genişlikte */
     uint32_t a3[RCAP], b3[RCAP];                  /* w = 65536 - q: a3 = w / 3, b3 = w % 3 (bölmesiz (1-q)/3 için) */
-    uint8_t vok[RCAP], kac[RCAP], s[RCAP];       /* s: işaretçinin bu adımda tahmin ettiği baz */
+    uint32_t vok[RCAP], kac[RCAP], s[RCAP];      /* s: işaretçinin bu adımda tahmin ettiği baz */
 } Kume;
 static int PA4 = 6, PB4 = 2;                  /* q = (4nh + PA4) / (4nt + PA4 + PB4): 1,5 ve 0,5 */
 static int REPL = 1, RMAX = 64;
@@ -518,8 +530,10 @@ static inline uint64_t hsh(uint64_t c, int k) {
 /* kova: karma bir kez hesaplanır (önceden getirme için erken), kova sonra alınır; bucket() ile aynı sonuç */
 #if defined(__GNUC__) || defined(__clang__)
 #define ONAL(p) __builtin_prefetch((const void *)(p), 1, 3)
+#define ONALO(p) __builtin_prefetch((const void *)(p), 0, 3)      /* yalnız okunacak */
 #else
 #define ONAL(p) ((void)0)
+#define ONALO(p) ((void)0)
 #endif
 static inline uint64_t kova_karma(int m, uint64_t ctx) { return direct[m] ? ctx : hsh(ctx, ORD[m]); }
 static inline Bucket *kova_adres(int m, uint64_t kh) { return direct[m] ? &T[m][kh] : &T[m][kh >> (64 - HBH)]; }
@@ -553,7 +567,20 @@ static inline int32_t dot_q8(const int32_t *w, const int32_t *x, int n) {   /* Q
     for (int j = 0; j < n; j++) s += (int64_t)w[j] * x[j];
     return (int32_t)rsh64(s, 24);
 }
+/* w <- w + taban((err x lr + 2^23) / 2^24), ±WLIM'e kırpılır. Öğrenme hızı 2^18'i geçmiyorsa (varsayılanlar 67109 ve 33554) aynı
+ * sonuç 32 bitlik işlemlerle bulunur: t = err lr = th 2^16 + tl (0 <= tl < 2^16) ise taban((t x + 2^23) / 2^24) =
+ * taban((th x + taban((tl x + 2^23) / 2^16)) / 2^8). |err| <= 2^16, |x| <= 5120 (girdiler ST16 ve kırpılmış toplamlar) iken
+ * |th x| < 2^31. Döngü 32 bitlik olduğundan derleyici 8'li şeritlerle koşturur. */
 static inline void train(int32_t *w, const int32_t *x, int n, int32_t err, int32_t lr) {   /* err Q16 */
+    if (lr <= (1 << 18)) {
+        const int64_t t = (int64_t)err * lr;
+        const int32_t th = (int32_t)asr64(t, 16), tl = (int32_t)(t - (int64_t)th * 65536);
+        for (int j = 0; j < n; j++) {
+            const int32_t v = w[j] + asr32(th * x[j] + asr32(tl * x[j] + (1 << 23), 16), 8);
+            w[j] = v > WLIM ? WLIM : v < -WLIM ? -WLIM : v;
+        }
+        return;
+    }
     for (int j = 0; j < n; j++) w[j] = sat32(w[j] + rsh64((int64_t)err * x[j] * lr, 24), WLIM);
 }
 
@@ -627,6 +654,44 @@ static void ac_bas(void) { x1 = 0; x2 = 0xffffffffu; xx = 0; for (int i = 0; i <
 static inline int pop32(uint32_t v);
 static inline uint32_t esit32(uint64_t a, uint64_t b);
 static inline uint64_t cevir_grup(uint64_t v);
+#ifdef VC_AVX2
+static const int32_t SERIT[16] = {-1, -1, -1, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0};
+static inline __m256i serit8(int k) {             /* 8 şeritten ilk min(k, 8) tanesi açık (k >= 1) */
+    return _mm256_loadu_si256((const __m256i *)(const void *)(SERIT + 8 - (k > 8 ? 8 : k)));
+}
+static inline __m256i serit4(int k) {             /* 4 geniş (64 bit) şeritten ilk min(k, 4) tanesi açık */
+    return _mm256_cvtepi32_epi64(_mm_loadu_si128((const __m128i *)(const void *)(SERIT + 8 - (k > 4 ? 4 : k))));
+}
+static inline __m256i yukle8(const void *p) { return _mm256_loadu_si256((const __m256i *)p); }
+static inline void sakla8(void *p, __m256i v) { _mm256_storeu_si256((__m256i *)p, v); }
+static inline __m256i ex2v8(__m256i a) {          /* ex2v, 8 şerit: aynı formül, aynı 32 bit işlemler */
+    const __m256i sifir = _mm256_setzero_si256();
+    a = _mm256_min_epi32(a, sifir);
+    const __m256i sf = _mm256_cmpgt_epi32(_mm256_set1_epi32(-(31 << 16) + 1), a);          /* a <= -(31 << 16) */
+    const __m256i bb = _mm256_andnot_si256(sf, a), ip = _mm256_srai_epi32(bb, 16);
+    const __m256i f = _mm256_and_si256(bb, _mm256_set1_epi32(0xFFFF));                     /* bb - ip * 65536 */
+    const __m256i ei = _mm256_srli_epi32(f, 6), er = _mm256_and_si256(f, _mm256_set1_epi32(63));
+    const __m256i e0 = _mm256_i32gather_epi32((const int *)(const void *)EX2T, ei, 4);
+    const __m256i e1 = _mm256_i32gather_epi32((const int *)(const void *)(EX2T + 1), ei, 4);
+    const __m256i ev = _mm256_add_epi32(e0, _mm256_srli_epi32(_mm256_mullo_epi32(_mm256_sub_epi32(e1, e0), er), 6));
+    return _mm256_andnot_si256(sf, _mm256_srlv_epi32(ev, _mm256_sub_epi32(sifir, ip)));
+}
+static inline int32_t enb8(__m256i v) {           /* 8 işaretli şeridin en büyüğü */
+    __m128i a = _mm_max_epi32(_mm256_castsi256_si128(v), _mm256_extracti128_si256(v, 1));
+    a = _mm_max_epi32(a, _mm_shuffle_epi32(a, 0x4E)); a = _mm_max_epi32(a, _mm_shuffle_epi32(a, 0xB1));
+    return _mm_cvtsi128_si32(a);
+}
+static inline int32_t enk8(__m256i v) {           /* 8 işaretli şeridin en küçüğü */
+    __m128i a = _mm_min_epi32(_mm256_castsi256_si128(v), _mm256_extracti128_si256(v, 1));
+    a = _mm_min_epi32(a, _mm_shuffle_epi32(a, 0x4E)); a = _mm_min_epi32(a, _mm_shuffle_epi32(a, 0xB1));
+    return _mm_cvtsi128_si32(a);
+}
+static inline uint64_t top4(__m256i v) {          /* 4 geniş şeridin toplamı (mod 2^64) */
+    __m128i a = _mm_add_epi64(_mm256_castsi256_si128(v), _mm256_extracti128_si256(v, 1));
+    a = _mm_add_epi64(a, _mm_unpackhi_epi64(a, a));
+    return (uint64_t)_mm_cvtsi128_si64(a);
+}
+#endif
 static inline int has_pos(const Kume *K, int64_t pos) {   /* dallanmasız tarama (SIMD'ye uygun) */
     int f = 0;
     for (int r = 0; r < K->n; r++) f |= K->pos[r] == pos;
@@ -653,7 +718,7 @@ static inline int dg_ters(int64_t b, int64_t i) {  /* b = önceki k-mer'in baş�
 }
 /* yeni işaretçi: yer varsa ekle; doluysa (REPL) ağırlığı adayın ilk ağırlığından (eski kuralda WINIT) küçük en zayıfın yerine koy */
 static inline void ekle(Kume *K, int64_t pos, int fwd, const uint64_t *seq, int m, int ks) {
-    if (has_pos(K, pos)) return;
+    /* çağıran, bu çağrıdan hemen önce has_pos(K, pos) == 0 olduğunu denetlemiştir (arada küme değişmez) */
     int32_t l0 = LWINIT; int nh0 = 0, nt0 = 0;
     if (DGVT && m >= 0) {
         if (m < DGVT) return;
@@ -663,15 +728,29 @@ static inline void ekle(Kume *K, int64_t pos, int fwd, const uint64_t *seq, int 
     int r = K->n;
     if (r >= RMAX) {
         if (!REPL) return;
+#ifdef VC_AVX2
+        const int nn = K->n;                        /* en küçük l ve onu taşıyan ilk yuva: skaler taramayla aynı seçim */
+        const __m256i enb = _mm256_set1_epi32(INT32_MAX);
+        __m256i vmn = enb;
+        for (int t = 0; t < nn; t += 8) vmn = _mm256_min_epi32(vmn, _mm256_blendv_epi8(enb, yukle8(K->l + t), serit8(nn - t)));
+        const int32_t mn = enk8(vmn);
+        if (mn >= l0) return;
+        int b = 0;
+        for (int t = 0; t < nn; t += 8) {
+            const int bm = _mm256_movemask_ps(_mm256_castsi256_ps(_mm256_and_si256(_mm256_cmpeq_epi32(yukle8(K->l + t), _mm256_set1_epi32(mn)), serit8(nn - t))));
+            if (bm) { b = t + __builtin_ctz((unsigned)bm); break; }
+        }
+#else
         int b = 0; for (int t = 1; t < K->n; t++) if (K->l[t] < K->l[b]) b = t;
         if (K->l[b] >= l0) return;
+#endif
         r = b;
     } else K->n++;
-    K->pos[r] = pos; K->l[r] = l0; K->y[r] = 0; K->nh[r] = (uint16_t)nh0; K->nt[r] = (uint16_t)nt0;
+    K->pos[r] = pos; K->l[r] = l0; K->y[r] = 0; K->nh[r] = (uint32_t)nh0; K->nt[r] = (uint32_t)nt0;
     if (nt0) kq(K, r);
     else { K->lqh[r] = LQH0; K->lqm[r] = LQM0; K->q[r] = Q0; K->a3[r] = A30; K->b3[r] = B30; }
     K->vok[r] = 0;
-    K->s[r] = (uint8_t)(fwd ? DZ(seq, pos) : 3 - DZ(seq, pos));
+    K->s[r] = (uint32_t)(fwd ? DZ(seq, pos) : 3 - DZ(seq, pos));
 }
 
 /* kümenin 4 baz üzerindeki (ölçeksiz) dağılımı: her işaretçi kendi tahminine q, diğerlerine (1-q)/3 verir.
@@ -680,11 +759,50 @@ static inline void ekle(Kume *K, int64_t pos, int fwd, const uint64_t *seq, int 
 static int set_dist(Kume *K, uint64_t *D, int32_t *mx) {
     const int n = K->n;
     if (n == 0) return 0;
+#ifdef VC_AVX2
+    /* Skaler yolla aynı tamsayılar. D[t] = OT - O[t] + Y[t] yerine OT + G[t], G[t] = t'yi tahmin edenlerin (own - o) toplamı
+     * (mod 2^64; gerçek değer negatif değil ve 2^64'ten küçük, sonuç aynı). n'den sonraki şeritler v = 0 ile katkısız. */
+    {
+        const __m256i enk = _mm256_set1_epi32(INT32_MIN);
+        __m256i vmx = enk;
+        for (int r = 0; r < n; r += 8) vmx = _mm256_max_epi32(vmx, _mm256_blendv_epi8(enk, yukle8(K->l + r), serit8(n - r)));
+        const int32_t m = enb8(vmx);
+        if (m != K->mc) {                           /* önbellek geçersiz: hepsini yeniden hesapla */
+            const __m256i vm = _mm256_set1_epi32(m);
+            for (int r = 0; r < n; r += 8) sakla8(K->v + r, ex2v8(_mm256_sub_epi32(yukle8(K->l + r), vm)));
+        } else for (int r = 0; r < n; r++) if (!K->vok[r]) K->v[r] = ex2v(K->l[r] - m);   /* yalnız yeni işaretçiler */
+        const __m256i sifir = _mm256_setzero_si256(), ucte = _mm256_set1_epi64x(0xAAAAAAABll);
+        const __m256i t1 = _mm256_set1_epi64x(1), t2 = _mm256_set1_epi64x(2), t3 = _mm256_set1_epi64x(3);
+        __m256i ot = sifir, g0 = sifir, g1 = sifir, g2 = sifir, g3 = sifir, w0 = sifir, w1 = sifir, w2 = sifir, w3 = sifir;
+        for (int r = 0; r < n; r += 4) {
+            const __m256i v = _mm256_and_si256(_mm256_cvtepu32_epi64(_mm_loadu_si128((const __m128i *)(const void *)(K->v + r))), serit4(n - r));
+            const __m256i q = _mm256_cvtepu32_epi64(_mm_loadu_si128((const __m128i *)(const void *)(K->q + r)));
+            const __m256i a3 = _mm256_cvtepu32_epi64(_mm_loadu_si128((const __m128i *)(const void *)(K->a3 + r)));
+            const __m256i b3 = _mm256_cvtepu32_epi64(_mm_loadu_si128((const __m128i *)(const void *)(K->b3 + r)));
+            const __m256i s = _mm256_cvtepu32_epi64(_mm_loadu_si128((const __m128i *)(const void *)(K->s + r)));
+            const __m256i own = _mm256_mul_epu32(v, q);
+            const __m256i o = _mm256_add_epi64(_mm256_mul_epu32(v, a3), _mm256_srli_epi64(_mm256_mul_epu32(_mm256_mul_epu32(v, b3), ucte), 33));
+            const __m256i g = _mm256_sub_epi64(own, o);
+            const __m256i m0 = _mm256_cmpeq_epi64(s, sifir), m1 = _mm256_cmpeq_epi64(s, t1), m2 = _mm256_cmpeq_epi64(s, t2), m3 = _mm256_cmpeq_epi64(s, t3);
+            ot = _mm256_add_epi64(ot, o);
+            w0 = _mm256_add_epi64(w0, _mm256_and_si256(v, m0)); g0 = _mm256_add_epi64(g0, _mm256_and_si256(g, m0));
+            w1 = _mm256_add_epi64(w1, _mm256_and_si256(v, m1)); g1 = _mm256_add_epi64(g1, _mm256_and_si256(g, m1));
+            w2 = _mm256_add_epi64(w2, _mm256_and_si256(v, m2)); g2 = _mm256_add_epi64(g2, _mm256_and_si256(g, m2));
+            w3 = _mm256_add_epi64(w3, _mm256_and_si256(v, m3)); g3 = _mm256_add_epi64(g3, _mm256_and_si256(g, m3));
+        }
+        const uint64_t OT = top4(ot), W0 = top4(w0), W1 = top4(w1), W2_ = top4(w2), W3 = top4(w3);
+        D[0] = OT + top4(g0); D[1] = OT + top4(g1); D[2] = OT + top4(g2); D[3] = OT + top4(g3);
+        uint64_t tot = W0 + W1 + W2_ + W3, wm = W0;
+        wm = W1 > wm ? W1 : wm; wm = W2_ > wm ? W2_ : wm; wm = W3 > wm ? W3 : wm;
+        *mx = (int32_t)((wm << 16) / tot);                          /* Q16 */
+        return 1;
+    }
+#else
     int32_t m = K->l[0];
     for (int r = 1; r < n; r++) m = K->l[r] > m ? K->l[r] : m;
     const int onb = m == K->mc;                    /* en büyük l değişmedi: önbellekteki v aynı tamsayı */
     uint64_t W0 = 0, W1 = 0, W2_ = 0, W3 = 0, O0 = 0, O1 = 0, O2 = 0, O3 = 0, Y0 = 0, Y1 = 0, Y2 = 0, Y3 = 0, OT = 0;
-    uint32_t *restrict kv = K->v; const uint8_t *restrict kvok = K->vok, *restrict ks = K->s;
+    uint32_t *restrict kv = K->v; const uint32_t *restrict kvok = K->vok, *restrict ks = K->s;
     const int32_t *restrict kl = K->l; const uint32_t *restrict kqq = K->q, *restrict ka3 = K->a3, *restrict kb3 = K->b3;
     const uint32_t *restrict e2 = EX2T;
     if (!onb) for (int r = 0; r < n; r++) {          /* önbellek geçersiz: hepsini yeniden hesapla */
@@ -707,6 +825,7 @@ static int set_dist(Kume *K, uint64_t *D, int32_t *mx) {
     wm = W1 > wm ? W1 : wm; wm = W2_ > wm ? W2_ : wm; wm = W3 > wm ? W3 : wm;
     *mx = (int32_t)((wm << 16) / tot);                          /* Q16 */
     return 1;
+#endif
 }
 #define SIL 2358                                                 /* ln(9999), Q8: p 1e-4 .. 1-1e-4 */
 static inline int32_t set_in(const uint64_t *D, int node) {
@@ -730,6 +849,23 @@ static int try_shift(Kume *K, int r, int fwd, int64_t i, uint32_t son8, uint32_t
     }
     return 0;
 }
+/* try_shift'in ucuz ön elemesi. Dört kaydırmanın (+1, -1, +2, -2) 8 bazlık pencereleri 12 bazlık tek pencereye sığar:
+ * ileri için p-10..p+1, ters için p-1..p+10 (p = işaretçinin yeni konumu). Hiçbiri son 8 bazla tutmuyorsa (olağan durum)
+ * try_shift de hiçbir şey yapmadan 0 döner; biri tutuyorsa ya da pencere sınıra yakınsa karar try_shift'e kalır (1). */
+#ifndef VC_AVX2
+static inline int ts_olasi(int64_t p, int fwd, int64_t i, uint32_t son8, uint32_t tson8) {
+    if (fwd) {
+        if (p < 10 || p + 2 > i) return 1;
+        const uint64_t X = pakk(p - 10, 12);
+        return (((uint32_t)X & 0xFFFF) == son8) | (((uint32_t)(X >> 2) & 0xFFFF) == son8) |
+               (((uint32_t)(X >> 6) & 0xFFFF) == son8) | (((uint32_t)(X >> 8) & 0xFFFF) == son8);
+    }
+    if (p < 2 || p + 10 > i) return 1;
+    const uint64_t X = pakk(p - 1, 12);
+    return (((uint32_t)X & 0xFFFF) == tson8) | (((uint32_t)(X >> 2) & 0xFFFF) == tson8) |
+           (((uint32_t)(X >> 6) & 0xFFFF) == tson8) | (((uint32_t)(X >> 8) & 0xFFFF) == tson8);
+}
+#endif
 /* kodlanan baz x'e göre ağırlıkları güncelle (log2 alanında: l <- RG*l + log2 q), normalize et, ilerlet, kötüleşeni bırak.
  * 64 bitlik çarpım-kaydırmalar 32 bitte (eşit): RG*l = RG*lh*2^16 + RG*ll, ll = l mod 2^16 (0..65535). */
 static void set_upd(Kume *K, int fwd, const uint64_t *seq, int x, int64_t i, uint32_t son8, uint32_t tson8) {
@@ -739,16 +875,53 @@ static void set_upd(Kume *K, int fwd, const uint64_t *seq, int x, int64_t i, uin
     int seyrek = 0;
     ZBAS();
     const uint32_t rg = (uint32_t)RG, rb = (uint32_t)RBETA;
+#ifdef VC_AVX2
+    {   /* skaler döngünün aynısı, 8 şerit. n'den sonraki şeritler de hesaplanıp yazılır: o yuvaların pos dışındaki alanları
+         * yeni işaretçi eklenirken baştan yazılır, okunmaz; en büyük l ve "seyrek" yalnız ilk n şeritten. */
+        const __m256i vx = _mm256_set1_epi32(x), vrg = _mm256_set1_epi32((int32_t)rg), vrb = _mm256_set1_epi32((int32_t)rb);
+        const __m256i c16 = _mm256_set1_epi32(0xFFFF), yuv = _mm256_set1_epi32(32768), c64k = _mm256_set1_epi32(65536);
+        const __m256i bir = _mm256_set1_epi32(1), clq = _mm256_set1_epi32(LQT - 1), uc = _mm256_set1_epi32(43691);
+        const __m256i enk = _mm256_set1_epi32(INT32_MIN);
+        __m256i vm = enk, vsey = _mm256_setzero_si256();
+        for (int r = 0; r < n; r += 8) {
+            const __m256i mk = serit8(n - r);
+            const __m256i hit = _mm256_cmpeq_epi32(yukle8(K->s + r), vx);
+            sakla8(K->kac + r, _mm256_andnot_si256(hit, bir));
+            const __m256i l0 = yukle8(K->l + r), lh = _mm256_srai_epi32(l0, 16), ll = _mm256_and_si256(l0, c16);
+            const __m256i l = _mm256_add_epi32(_mm256_add_epi32(_mm256_mullo_epi32(vrg, lh), _mm256_srli_epi32(_mm256_add_epi32(_mm256_mullo_epi32(vrg, ll), yuv), 16)),
+                                               _mm256_blendv_epi8(yukle8(K->lqm + r), yukle8(K->lqh + r), hit));
+            sakla8(K->l + r, l);
+            const __m256i y0 = yukle8(K->y + r), yh = _mm256_srai_epi32(y0, 16), yl = _mm256_and_si256(y0, c16);
+            sakla8(K->y + r, _mm256_add_epi32(_mm256_add_epi32(_mm256_mullo_epi32(vrb, yh), _mm256_srli_epi32(_mm256_add_epi32(_mm256_mullo_epi32(vrb, yl), yuv), 16)),
+                                             _mm256_andnot_si256(hit, c64k)));
+            __m256i nt = yukle8(K->nt + r), nh = yukle8(K->nh + r);
+            const __m256i yari = _mm256_cmpeq_epi32(nt, c16);
+            nt = _mm256_add_epi32(_mm256_blendv_epi8(nt, _mm256_srli_epi32(nt, 1), yari), bir);
+            nh = _mm256_sub_epi32(_mm256_blendv_epi8(nh, _mm256_srli_epi32(nh, 1), yari), hit);        /* + (isabet ? 1 : 0) */
+            sakla8(K->nt + r, nt); sakla8(K->nh + r, nh);
+            vsey = _mm256_or_si256(vsey, _mm256_and_si256(_mm256_cmpgt_epi32(nt, clq), mk));           /* nt >= LQT */
+            const __m256i ld = _mm256_i32gather_epi32((const int *)LGD, _mm256_min_epu32(nt, clq), 4);
+            const __m256i lqh = _mm256_sub_epi32(_mm256_i32gather_epi32((const int *)LGA, _mm256_min_epu32(nh, clq), 4), ld);
+            sakla8(K->lqh + r, lqh);
+            sakla8(K->lqm + r, _mm256_sub_epi32(_mm256_i32gather_epi32((const int *)LGM, _mm256_min_epu32(_mm256_sub_epi32(nt, nh), clq), 4), ld));
+            const __m256i q = _mm256_srli_epi32(ex2v8(lqh), 14), w = _mm256_sub_epi32(c64k, q);
+            const __m256i a3 = _mm256_srli_epi32(_mm256_mullo_epi32(w, uc), 17);        /* taban(w / 3), w <= 65536 (43691 = tavan(2^17 / 3)) */
+            sakla8(K->q + r, q); sakla8(K->a3 + r, a3); sakla8(K->b3 + r, _mm256_sub_epi32(w, _mm256_add_epi32(a3, _mm256_add_epi32(a3, a3))));
+            vm = _mm256_max_epi32(vm, _mm256_blendv_epi8(enk, l, mk));
+        }
+        m = enb8(vm); seyrek = !_mm256_testz_si256(vsey, vsey);
+    }
+#else
     {   /* SIMD'ye uygun: dallanma yok, tablolar dizinle; restrict: diziler birbiriyle ve tablolarla örtüşmez */
-        const uint8_t *restrict ks = K->s; uint8_t *restrict kac = K->kac;
+        const uint32_t *restrict ks = K->s; uint32_t *restrict kac = K->kac;
         int32_t *restrict kl = K->l, *restrict ky = K->y, *restrict klqh = K->lqh, *restrict klqm = K->lqm;
-        uint16_t *restrict knt = K->nt, *restrict knh = K->nh;
+        uint32_t *restrict knt = K->nt, *restrict knh = K->nh;
         uint32_t *restrict kqq = K->q, *restrict ka3 = K->a3, *restrict kb3 = K->b3;
         const int32_t *restrict lga = LGA, *restrict lgd = LGD, *restrict lgm = LGM;
         const uint32_t *restrict e2 = EX2T;
         for (int r = 0; r < n; r++) {
-            int hit = ks[r] == x;
-            kac[r] = (uint8_t)!hit;
+            int hit = ks[r] == (uint32_t)x;
+            kac[r] = (uint32_t)!hit;
             int32_t l = kl[r], lh = l >> 16; uint32_t ll = (uint32_t)(l - lh * 65536);
             l = (int32_t)rg * lh + (int32_t)((rg * ll + 32768u) >> 16) + (hit ? klqh[r] : klqm[r]);
             kl[r] = l;
@@ -757,7 +930,7 @@ static void set_upd(Kume *K, int fwd, const uint64_t *seq, int x, int64_t i, uin
             uint32_t nt = knt[r], nh = knh[r];
             uint32_t yari = nt == 65535;
             nt = (yari ? nt >> 1 : nt) + 1; nh = (yari ? nh >> 1 : nh) + (uint32_t)hit;
-            knt[r] = (uint16_t)nt; knh[r] = (uint16_t)nh;
+            knt[r] = nt; knh[r] = nh;
             seyrek |= nt >= LQT;
             uint32_t ntc = nt < LQT ? nt : LQT - 1, nhc = nh < LQT ? nh : LQT - 1, nmc = nt - nh < LQT ? nt - nh : LQT - 1;
             int32_t ld = lgd[ntc], lqh = lga[nhc] - ld;
@@ -771,9 +944,22 @@ static void set_upd(Kume *K, int fwd, const uint64_t *seq, int x, int64_t i, uin
             m = l > m ? l : m;
         }
     }
+#endif
     if (seyrek) for (int r = 0; r < n; r++) if (K->nt[r] >= LQT) kq(K, r);   /* çok yaşlı işaretçiler: tam hesap */
     ZBIT(0);
     uint64_t S = 0;
+#ifdef VC_AVX2
+    {
+        const __m256i vmm = _mm256_set1_epi32(m);
+        __m256i vs = _mm256_setzero_si256();
+        for (int r = 0; r < n; r += 8) {
+            const __m256i v = _mm256_and_si256(ex2v8(_mm256_sub_epi32(yukle8(K->l + r), vmm)), serit8(n - r));
+            sakla8(K->v + r, v);
+            vs = _mm256_add_epi64(vs, _mm256_add_epi64(_mm256_cvtepu32_epi64(_mm256_castsi256_si128(v)), _mm256_cvtepu32_epi64(_mm256_extracti128_si256(v, 1))));
+        }
+        S = top4(vs);
+    }
+#else
     {
         const int32_t *restrict kl = K->l; uint32_t *restrict kv = K->v; const uint32_t *restrict e2 = EX2T;
         for (int r = 0; r < n; r++) {
@@ -783,22 +969,75 @@ static void set_upd(Kume *K, int fwd, const uint64_t *seq, int x, int64_t i, uin
             kv[r] = v; S += v;
         }
     }
+#endif
     int32_t L = m + lg2(S) - (30 << 16);
     K->mc = m - L;
     ZBIT(1);
     int k = 0;
     const int64_t adim = fwd ? 1 : -1;
+    for (int r = 0; r < n; r++) K->l[r] -= L;       /* ayrı geçiş: l[r]'ye aşağıda yalnız kendi sırasında bakılır (sonuç aynı) */
+#ifdef VC_AVX2
+    /* Ön geçiş (4'lü geniş şeritler): her işaretçi için (a) kaydırma denenecek mi: try_shift'in koşulu ve ts_olasi'nin pencere
+     * ön elemesi; (b) bırakılacak mı. İkisi de işaretçinin kendi yuvasındaki değerlere bağlıdır ve önceki sıralar o yuvaya yazmaz;
+     * bu yüzden döngüden önce hesaplanan sonuç döngü içindekiyle aynıdır. Pencere tek 64 bitlik hizasız okumayla gelir (küçük uçlu
+     * bellek düzeni; bu yol yalnız x86'da derlenir). Hiçbir işaretçi için kaydırma ya da bırakma yoksa (olağan durum) döngünün
+     * yaptığı tek iş konumu ilerletmek ve yeni tahmin bazını okumaktır: hızlı yol. Değilse aşağıdaki özgün döngü koşar. */
+    uint32_t tsb[RCAP / 32];
+    {
+        const __m256i sifir = _mm256_setzero_si256(), vad = _mm256_set1_epi64x(adim), vi = _mm256_set1_epi64x(i);
+        const __m256i vrlim = _mm256_set1_epi64x(RLIM), vlmin1 = _mm256_set1_epi64x((int64_t)LMIN + 1), vindt = _mm256_set1_epi64x(IND_T);
+        const __m256i c16 = _mm256_set1_epi64x(0xFFFF), vson = _mm256_set1_epi64x(fwd ? son8 : tson8), uc = _mm256_set1_epi64x(3);
+        const __m256i alt = _mm256_set1_epi64x(fwd ? 10 : 2), ust = _mm256_set1_epi64x(fwd ? 2 : 10), kay = _mm256_set1_epi64x(fwd ? 10 : 1);
+        const int ind = USE_INDEL ? 15 : 0;
+        const __m256i dizin = _mm256_setr_epi32(0, 2, 4, 6, 0, 0, 0, 0);
+        __m256i vdrop = sifir; int tsvar = 0;
+        for (int r = 0; r < n; r += 32) tsb[r >> 5] = 0;
+        for (int r = 0; r < n; r += 4) {
+            const __m256i mk = serit4(n - r);
+            const __m256i p = _mm256_add_epi64(yukle8(K->pos + r), vad);
+            const __m256i y4 = _mm256_cvtepi32_epi64(_mm_loadu_si128((const __m128i *)(const void *)(K->y + r)));
+            const __m256i l4 = _mm256_cvtepi32_epi64(_mm_loadu_si128((const __m128i *)(const void *)(K->l + r)));
+            const __m256i kc = _mm256_cvtepu32_epi64(_mm_loadu_si128((const __m128i *)(const void *)(K->kac + r)));
+            const __m256i neg = _mm256_cmpgt_epi64(sifir, p);
+            vdrop = _mm256_or_si256(vdrop, _mm256_and_si256(mk, _mm256_or_si256(_mm256_or_si256(_mm256_cmpgt_epi64(y4, vrlim), neg), _mm256_cmpgt_epi64(vlmin1, l4))));
+            const __m256i kosul = _mm256_andnot_si256(neg, _mm256_and_si256(_mm256_cmpgt_epi64(y4, vindt), _mm256_cmpgt_epi64(kc, sifir)));
+            const __m256i sinir = _mm256_or_si256(_mm256_cmpgt_epi64(alt, p), _mm256_cmpgt_epi64(_mm256_add_epi64(p, ust), vi));
+            const __m256i s0 = _mm256_sub_epi64(p, kay), s = _mm256_and_si256(_mm256_andnot_si256(_mm256_cmpgt_epi64(sifir, s0), s0), mk);
+            const __m256i X = _mm256_srlv_epi64(_mm256_i64gather_epi64((const long long *)(const void *)W2, _mm256_srli_epi64(s, 2), 1),
+                                                _mm256_slli_epi64(_mm256_and_si256(s, uc), 1));
+            /* Yeni tahmin bazı: p >= 0 ise p - s en çok 10, yani p'deki baz X'in içinde. Doğrudan K->s'ye yazılır: aşağıdaki özgün
+             * döngü koşarsa K->s'yi okumaz, tuttuğu her işaretçininkini yeniden yazar (p < 0 ya da boş şerit: değer kullanılmaz). */
+            __m256i bz = _mm256_and_si256(_mm256_srlv_epi64(X, _mm256_slli_epi64(_mm256_sub_epi64(p, s), 1)), uc);
+            if (!fwd) bz = _mm256_sub_epi64(uc, bz);
+            _mm_storeu_si128((__m128i *)(void *)(K->s + r), _mm256_castsi256_si128(_mm256_permutevar8x32_epi32(bz, dizin)));
+            const __m256i tut = _mm256_or_si256(_mm256_or_si256(_mm256_cmpeq_epi64(_mm256_and_si256(X, c16), vson), _mm256_cmpeq_epi64(_mm256_and_si256(_mm256_srli_epi64(X, 2), c16), vson)),
+                                                _mm256_or_si256(_mm256_cmpeq_epi64(_mm256_and_si256(_mm256_srli_epi64(X, 6), c16), vson), _mm256_cmpeq_epi64(_mm256_and_si256(_mm256_srli_epi64(X, 8), c16), vson)));
+            const int b = _mm256_movemask_pd(_mm256_castsi256_pd(_mm256_and_si256(_mm256_and_si256(kosul, _mm256_or_si256(sinir, tut)), mk))) & ind;
+            tsb[r >> 5] |= (uint32_t)b << (r & 31);
+            tsvar |= b;
+        }
+        if (!tsvar && _mm256_testz_si256(vdrop, vdrop)) {       /* hızlı yol */
+            for (int r = 0; r < n; r++) K->pos[r] += adim;
+            for (int r = 0; r < n; r++) K->vok[r] = 1;
+            ZBIT(2);
+            return;
+        }
+    }
+#endif
     for (int r = 0; r < n; r++) {
-        K->l[r] -= L;
         K->pos[r] += adim;
-        if (USE_INDEL && K->y[r] > IND_T && K->pos[r] >= 0 && K->kac[r]) try_shift(K, r, fwd, i, son8, tson8);
+#ifdef VC_AVX2
+        if (tsb[r >> 5] >> (r & 31) & 1) try_shift(K, r, fwd, i, son8, tson8);
+#else
+        if (USE_INDEL && K->y[r] > IND_T && K->pos[r] >= 0 && K->kac[r] && ts_olasi(K->pos[r], fwd, i, son8, tson8)) try_shift(K, r, fwd, i, son8, tson8);
+#endif
         if (K->y[r] <= RLIM && K->pos[r] >= 0 && K->l[r] > LMIN) {
             if (k != r) {
                 K->pos[k] = K->pos[r]; K->l[k] = K->l[r]; K->y[k] = K->y[r]; K->lqh[k] = K->lqh[r]; K->lqm[k] = K->lqm[r];
                 K->q[k] = K->q[r]; K->a3[k] = K->a3[r]; K->b3[k] = K->b3[r]; K->v[k] = K->v[r]; K->nh[k] = K->nh[r]; K->nt[k] = K->nt[r];
             }
             K->vok[k] = 1;
-            K->s[k] = (uint8_t)(fwd ? DZ(seq, K->pos[k]) : 3 - DZ(seq, K->pos[k]));
+            K->s[k] = (uint32_t)(fwd ? DZ(seq, K->pos[k]) : 3 - DZ(seq, K->pos[k]));
             k++;
         }
     }
@@ -806,6 +1045,10 @@ static void set_upd(Kume *K, int fwd, const uint64_t *seq, int x, int64_t i, uin
     ZBIT(2);
 }
 
+/* Dizi önbelleğe sığmayacak kadar uzunsa (ONAL_DIZI_N baz ve üstü), tohum dizininden okunan adayların dizideki yerleri önceden
+ * istenir: doğrulama, ters-tümleyen güncellemesi ve eşleşme modelleri bittikten sonra yapılır, veri o arada gelir. Yalnız süre
+ * değişir; adayların sırası ve sonucu aynıdır. */
+#define ONAL_DIZI_N ((uint64_t)1 << 22)
 static double T0;
 static void ilerleme(uint64_t i, uint64_t n, const char *ne) {
     if (SESSIZ) return;
@@ -817,7 +1060,8 @@ static void ilerleme(uint64_t i, uint64_t n, const char *ne) {
 }
 
 static void run(int mode, uint64_t *seq, uint64_t n, int ir, int rm) {
-    W2 = (uint64_t *)buyuk(((n >> 5) + 2) * 8);
+    W2 = seq;                                      /* paketli kopya dizinin kendisi: düzen aynı (2 bit/baz, baz i kelime i/32'de), okunan her
+                                                      pencere o ana kadar kodlanmış bazlarda kalır (açarken dizi baz baz dolar) */
     uint64_t h = 0, rc = 0;
     int64_t fptr = 0, rptr = 0; int flen = 0, rlen = 0;
     const uint64_t mML = ((uint64_t)1 << (2 * ML)) - 1;
@@ -837,6 +1081,7 @@ static void run(int mode, uint64_t *seq, uint64_t n, int ir, int rm) {
     for (int m = 0; m < NM; m++) kh[m] = kova_karma(m, 0);
     uint64_t adim = n / 1000 + 1, sonraki = adim;     /* binde bir: büyük dizide izleyici dakikada birkaç satır görür */
     KF.n = KR.n = 0; KF.mc = KR.mc = INT32_MIN;
+    const int onal_dizi = n >= ONAL_DIZI_N;
     for (uint64_t i = 0; i < n; i++) {
         if (i == sonraki) { ilerleme(i, n, mode ? "acma" : "sikistirma"); sonraki += adim; }
         uint64_t DF[4], DR[4]; int32_t mxf = 0, mxr = 0;
@@ -1021,7 +1266,6 @@ static void run(int mode, uint64_t *seq, uint64_t n, int ir, int rm) {
             for (int k = 0; k < NKD; k++) for (int dd = 0; dd < plen[sym]; dd++) kd_gun(&kdp[k][pnode[sym][dd]], pbit[sym][dd]);
         }
         if (mode) DZ_KOY(seq, i, sym);
-        W2[i >> 5] |= (uint64_t)sym << (2 * (i & 31));
         h = (h << 2) | (uint64_t)sym;
         rc = (rc >> 2) | ((uint64_t)(3 - sym) << 62);
         if (oz_gc) gcw += asr32(((sym == 1 || sym == 2) ? 65535 : 0) - gcw, GCR);
@@ -1033,71 +1277,52 @@ static void run(int mode, uint64_t *seq, uint64_t n, int ir, int rm) {
             kh[m] = kova_karma(m, h & (((uint64_t)1 << (2 * k)) - 1)); ONAL(kova_adres(m, kh[m]));
             if (ir && i >= (uint64_t)k) { irh[m] = kova_karma(m, rc >> (64 - 2 * k)); ONAL(kova_adres(m, irh[m])); }
         }
+        uint32_t *a11f = NULL, *a11r = NULL, *a20f = NULL, *a20r = NULL;   /* bu bazın tohum dizini satırları (ileri ve ters-tümleyen anahtar) */
         if (rm) {
             if (i + 1 >= (uint64_t)(SPW ? SPW : RK)) {
                 uint64_t km = SPW ? sp_topla(h) : h & (((uint64_t)1 << (2 * RK)) - 1), rkm = SPW ? sp_topla(rc >> (64 - 2 * SPW)) : rc >> (64 - 2 * RK);
                 int dir1 = 2 * RK <= R1B;
-                ONAL(R11 + (dir1 ? km : hsh(km, 55) >> (64 - R1B)) * S11);
-                ONAL(R11 + (dir1 ? rkm : hsh(rkm, 55) >> (64 - R1B)) * S11);
+                a11f = R11 + (dir1 ? km : hsh(km, 55) >> (64 - R1B)) * S11; ONAL(a11f);
+                a11r = R11 + (dir1 ? rkm : hsh(rkm, 55) >> (64 - R1B)) * S11; ONAL(a11r);
             }
             if (K2 && i + 1 >= (uint64_t)K2) {
-                ONAL(R20 + (hsh(h & (((uint64_t)1 << (2 * K2)) - 1), 77) >> (64 - K2B)) * S20);
-                ONAL(R20 + (hsh(rc >> (64 - 2 * K2), 77) >> (64 - K2B)) * S20);
+                a20f = R20 + (hsh(h & (((uint64_t)1 << (2 * K2)) - 1), 77) >> (64 - K2B)) * S20; ONAL(a20f);
+                a20r = R20 + (hsh(rc >> (64 - 2 * K2), 77) >> (64 - K2B)) * S20; ONAL(a20r);
             }
         }
-        if (i + 1 >= ML) { ONAL(MT + (hsh(h & mML, 99) >> (64 - MTB))); ONAL(MT + (hsh(rc >> (64 - 2 * ML), 99) >> (64 - MTB))); }
+        const int mt_var = i + 1 >= ML;
+        const uint64_t amf = mt_var ? hsh(h & mML, 99) >> (64 - MTB) : 0, amr = mt_var ? hsh(rc >> (64 - 2 * ML), 99) >> (64 - MTB) : 0;
+        if (mt_var) { ONAL(MT + amf); ONAL(MT + amr); }
         ZBIT(6);
-        /* tekrar kümeleri: güncelle, yeni aday ekle, k-mer dizinlerine yaz */
+        /* tekrar kümeleri: güncelle. Yeni adaylar ve dizine yazma en sonda (eşleşme modellerinden sonra): aradaki işler kümelere ve
+         * dizinlere dokunmaz, sonuç aynı. Burada yalnız adayların dizideki yerleri önceden istenir. */
         if (rm) {
             uint32_t son8 = i >= 7 ? pak8((int64_t)i - 7) : 0, tson8 = (uint32_t)(~h & 0xFFFF);
             set_upd(&KF, 1, seq, sym, (int64_t)i, son8, tson8);
             set_upd(&KR, 0, seq, sym, (int64_t)i, son8, tson8);
             ZBAS();
-            dg_hazirla((int64_t)i);
-            /* adaylar: önce ucuz "zaten kümede mi" (L1, dallanmasız), sonra paketli k-mer karşılaştırması (tek sözcük).
-             * Eski bayt bayt doğrulamayla aynı sonuç; sıra değişikliği yan etkisiz. */
-            if (K2 && i + 1 >= (uint64_t)K2) {           /* ikinci ölçek: k=20 tohumlar (doğrulanmış) */
-                uint64_t m2 = ((uint64_t)1 << (2 * K2)) - 1;
-                uint64_t b2 = hsh(h & m2, 77) >> (64 - K2B);
-                uint64_t r2 = hsh(rc >> (64 - 2 * K2), 77) >> (64 - K2B);
-                uint64_t ileri = (rc >> (64 - 2 * K2)) ^ m2, ters = ~h & m2;   /* son K2 baz ileri sırada / tümleyen ters sırada */
-                uint32_t *sl = R20 + r2 * S20;
-                for (int st = 0; st < S20 && (REPL || NR < RMAX); st++) {
-                    uint32_t c = sl[st]; if (!c) break;
-                    int64_t e = (int64_t)c - 1, pos = e - K2;
-                    if (pos >= 0 && !has_pos(&KR, pos) && pakk(e - K2 + 1, K2) == ters) ekle(&KR, pos, 0, seq, dg_ters(e - K2 + 1, (int64_t)i), K2);
+            if (onal_dizi) {
+                const int64_t W = SPW ? SPW : RK;
+                if (a20r) for (int st = 0; st < S20; st++) {
+                    const int64_t c = a20r[st]; if (!c) break;
+                    const uint64_t w = (uint64_t)(c < K2 ? 0 : c - K2) >> 5; ONALO(seq + w); ONALO(seq + w + 1);
                 }
-                sl = R20 + b2 * S20;
-                for (int st = 0; st < S20 && (REPL || NF < RMAX); st++) {
-                    uint32_t c = sl[st]; if (!c) break;
-                    int64_t e = (int64_t)c - 1, pos = e + 1;
-                    if (!has_pos(&KF, pos) && pakk(e - K2 + 1, K2) == ileri) ekle(&KF, pos, 1, seq, dg_ileri(e), K2);
+                if (a20f) for (int st = 0; st < S20; st++) {
+                    const int64_t c = a20f[st]; if (!c) break;
+                    const uint64_t w = (uint64_t)(c < 32 ? 0 : c - 32) >> 5; ONALO(seq + w); ONALO(seq + w + 1);
                 }
-                if (K2S <= 1 || i % (uint64_t)K2S == 0) { memmove(sl + 1, sl, (S20 - 1) * sizeof *sl); sl[0] = (uint32_t)(i + 1); }
-            }
-            if (i + 1 >= (uint64_t)(SPW ? SPW : RK)) {       /* kısa tohum: son RK baz, ya da son SPW bazdan maskeyle seçilen RK baz */
-                const int W = SPW ? SPW : RK;
-                uint64_t mk = ((uint64_t)1 << (2 * RK)) - 1;
-                uint64_t km = SPW ? sp_topla(h) : h & mk;
-                uint64_t rkm = SPW ? sp_topla(rc >> (64 - 2 * W)) : rc >> (64 - 2 * RK);    /* ters-tümleyen pencerenin anahtarı (aynı maske) */
-                int dir1 = 2 * RK <= R1B;
-                uint64_t ik = dir1 ? km : hsh(km, 55) >> (64 - R1B), ir2 = dir1 ? rkm : hsh(rkm, 55) >> (64 - R1B);
-                const uint64_t mW = W >= 32 ? ~(uint64_t)0 : ((uint64_t)1 << (2 * W)) - 1, vm = SPW ? SPMR : mW;   /* karma dizinde doğrulama: maskeli */
-                uint64_t ileri = (rc >> (64 - 2 * W)) ^ mW, ters = ~h & mW;       /* son W baz ileri sırada / tümleyen ters sırada */
-                uint32_t *sl = R11 + ir2 * S11;
-                for (int st = 0; st < S11 && (REPL || NR < RMAX); st++) {    /* ters: önceki kopyanın başından geriye */
-                    uint32_t c = sl[st]; if (!c) break;
-                    int64_t e = (int64_t)c - 1, pos = e - W;
-                    if (pos < 0) continue;
-                    if (!has_pos(&KR, pos) && (dir1 || ((pakk(e - W + 1, W) ^ ters) & vm) == 0)) ekle(&KR, pos, 0, seq, dg_ters(e - W + 1, (int64_t)i), RK);
+                if (a11r) for (int st = 0; st < S11; st++) {
+                    const int64_t c = a11r[st]; if (!c) break;
+                    const uint64_t w = (uint64_t)(c < W ? 0 : c - W) >> 5; ONALO(seq + w); ONALO(seq + w + 1);
                 }
-                sl = R11 + ik * S11;
-                for (int st = 0; st < S11 && (REPL || NF < RMAX); st++) {    /* ileri: önceki kopyanın devamı */
-                    uint32_t c = sl[st]; if (!c) break;
-                    int64_t e = (int64_t)c - 1, pos = e + 1;
-                    if (!has_pos(&KF, pos) && (dir1 || ((pakk(e - W + 1, W) ^ ileri) & vm) == 0)) ekle(&KF, pos, 1, seq, dg_ileri(e), RK);
+                if (a11f) for (int st = 0; st < S11; st++) {
+                    const int64_t c = a11f[st]; if (!c) break;
+                    const uint64_t w = (uint64_t)(c < 32 ? 0 : c - 32) >> 5; ONALO(seq + w); ONALO(seq + w + 1);
                 }
-                memmove(sl + 1, sl, (S11 - 1) * sizeof *sl); sl[0] = (uint32_t)(i + 1);
+                if (mt_var) {                      /* eşleşme modeli yeni eşleşme arayacaksa onun adayı da */
+                    if (!(flen && sym == psf)) { const int64_t c = MT[amf]; if (c >= ML) { const uint64_t w = (uint64_t)(c - ML) >> 5; ONALO(seq + w); ONALO(seq + w + 1); } }
+                    if (!(rlen && sym == psr)) { const int64_t c = MT[amr]; if (c >= ML) { const uint64_t w = (uint64_t)(c - ML) >> 5; ONALO(seq + w); ONALO(seq + w + 1); } }
+                }
             }
             ZBIT(7);
         }
@@ -1128,10 +1353,10 @@ static void run(int mode, uint64_t *seq, uint64_t n, int ir, int rm) {
         if (rlen) { if (sym == psr) { rlen++; rptr--; if (rptr < 0) rlen = 0; } else rlen = 0; }
         if (flen > 65000) flen = 65000;
         if (rlen > 65000) rlen = 65000;
-        if (i + 1 >= ML) {
-            uint64_t kf = hsh(h & mML, 99) >> (64 - MTB);
+        if (mt_var) {
+            const uint64_t kf = amf;
             if (!rlen) {
-                uint64_t kr = hsh(rc >> (64 - 2 * ML), 99) >> (64 - MTB);
+                const uint64_t kr = amr;
                 int64_t cand = MT[kr];
                 if (cand >= ML + 1) {
                     int ok = 1;
@@ -1150,6 +1375,50 @@ static void run(int mode, uint64_t *seq, uint64_t n, int ir, int rm) {
             MT[kf] = (uint32_t)(i + 1);
         }
         ZBIT(8);
+        if (rm) {                                  /* yeni adaylar, k-mer dizinlerine yazma */
+            ZBAS();
+            dg_hazirla((int64_t)i);
+            /* aday: paketli k-mer karşılaştırması (karma dizinde; tek sözcük), sonra "zaten kümede mi" (L1, dallanmasız).
+             * İki sınama da yan etkisiz; sıraları sonucu değiştirmez. */
+            if (a20f) {                            /* ikinci ölçek: k=20 tohumlar (doğrulanmış) */
+                uint64_t m2 = ((uint64_t)1 << (2 * K2)) - 1;
+                uint64_t ileri = (rc >> (64 - 2 * K2)) ^ m2, ters = ~h & m2;   /* son K2 baz ileri sırada / tümleyen ters sırada */
+                uint32_t *sl = a20r;
+                for (int st = 0; st < S20 && (REPL || NR < RMAX); st++) {
+                    uint32_t c = sl[st]; if (!c) break;
+                    int64_t e = (int64_t)c - 1, pos = e - K2;
+                    if (pos >= 0 && pakk(e - K2 + 1, K2) == ters && !has_pos(&KR, pos)) ekle(&KR, pos, 0, seq, dg_ters(e - K2 + 1, (int64_t)i), K2);
+                }
+                sl = a20f;
+                for (int st = 0; st < S20 && (REPL || NF < RMAX); st++) {
+                    uint32_t c = sl[st]; if (!c) break;
+                    int64_t e = (int64_t)c - 1, pos = e + 1;
+                    if (pakk(e - K2 + 1, K2) == ileri && !has_pos(&KF, pos)) ekle(&KF, pos, 1, seq, dg_ileri(e), K2);
+                }
+                if (K2S <= 1 || i % (uint64_t)K2S == 0) { memmove(sl + 1, sl, (S20 - 1) * sizeof *sl); sl[0] = (uint32_t)(i + 1); }
+            }
+            if (a11f) {                            /* kısa tohum: son RK baz, ya da son SPW bazdan maskeyle seçilen RK baz */
+                const int W = SPW ? SPW : RK;
+                int dir1 = 2 * RK <= R1B;
+                const uint64_t mW = W >= 32 ? ~(uint64_t)0 : ((uint64_t)1 << (2 * W)) - 1, vm = SPW ? SPMR : mW;   /* karma dizinde doğrulama: maskeli */
+                uint64_t ileri = (rc >> (64 - 2 * W)) ^ mW, ters = ~h & mW;       /* son W baz ileri sırada / tümleyen ters sırada */
+                uint32_t *sl = a11r;
+                for (int st = 0; st < S11 && (REPL || NR < RMAX); st++) {    /* ters: önceki kopyanın başından geriye */
+                    uint32_t c = sl[st]; if (!c) break;
+                    int64_t e = (int64_t)c - 1, pos = e - W;
+                    if (pos < 0) continue;
+                    if ((dir1 || ((pakk(e - W + 1, W) ^ ters) & vm) == 0) && !has_pos(&KR, pos)) ekle(&KR, pos, 0, seq, dg_ters(e - W + 1, (int64_t)i), RK);
+                }
+                sl = a11f;
+                for (int st = 0; st < S11 && (REPL || NF < RMAX); st++) {    /* ileri: önceki kopyanın devamı */
+                    uint32_t c = sl[st]; if (!c) break;
+                    int64_t e = (int64_t)c - 1, pos = e + 1;
+                    if ((dir1 || ((pakk(e - W + 1, W) ^ ileri) & vm) == 0) && !has_pos(&KF, pos)) ekle(&KF, pos, 1, seq, dg_ileri(e), RK);
+                }
+                memmove(sl + 1, sl, (S11 - 1) * sizeof *sl); sl[0] = (uint32_t)(i + 1);
+            }
+            ZBIT(7);
+        }
     }
 #ifdef ZAMAN
     { double t = 0; for (int k = 0; k < 9; k++) t += (double)ZS[k];
@@ -1159,7 +1428,7 @@ static void run(int mode, uint64_t *seq, uint64_t n, int ir, int rm) {
       for (int k = 0; k < 9; k++) fprintf(stderr, "  %-36s %5.1f%%  %6.0f dongu/baz\n", ad[k], 100.0 * ZS[k] / t, (double)ZS[k] / (double)(n ? n : 1)); }
 #endif
     if (!SESSIZ && isatty(2)) fprintf(stderr, "\n");
-    free(W2); W2 = NULL;
+    W2 = NULL;
 }
 
 /* ==================== hızlı çekirdek (seviye 1 ve 2; dosyada bayrak b4, biçim 4) ====================

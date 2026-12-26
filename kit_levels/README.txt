@@ -1,7 +1,7 @@
 VisionC seviye tablosu kiti
 ===========================
 
-Ne yapar: VisionC'nin (0.18) bütün seviyelerini (0-5) bütün veri setlerinde koşar. Her ölçüm: sıkıştır, aç, özgün diziyle bayt bayt
+Ne yapar: VisionC'nin (0.19) bütün seviyelerini (0-5) bütün veri setlerinde koşar. Her ölçüm: sıkıştır, aç, özgün diziyle bayt bayt
 karşılaştır; süre ve tepe bellek kaydedilir. Ayrıca chr21'de seviye 4 ve 5 için bellek ızgarası (-M 1G, 2G, 4G).
 
 Veri (kendisi indirir, sha256 ile doğrular):
@@ -11,7 +11,7 @@ Veri (kendisi indirir, sha256 ile doğrular):
   - T2T-CHM13 v2.0 bütün genom: T2T kitinin hazırladığı ~/visionc_t2t/HS.seq varsa o kullanılır, yoksa indirilir.
 
 Başlatma: LEVEL_TABLE.bat'a çift tıklayın. Kesilirse yeniden başlatın: biten ölçümler atlanır.
-Süre: yaklaşık 23 saat (bütün genom ~18 saat: seviye 4 ~6 saat, seviye 5 ~11 saat ve ~11 GB bellek; 0.18 ölçümüne göre). Bilgisayar şarjda olsun, uyku kapalı olsun.
+Süre: yaklaşık 23 saat (bütün genom ~18 saat: seviye 4 ~6 saat, seviye 5 ~11 saat ve ~11 GB bellek; 0.18 ölçümüne göre, 0.19'da seviye 4 ve 5 daha kısa sürer). Bilgisayar şarjda olsun, uyku kapalı olsun.
 Ölçüm sırasında ağır iş yapmayın; açık tarayıcı sekmeleri sorun değil (süreler yaklaşık kabul edilir, bayt sayıları etkilenmez).
 
 Sonuç: results/LEVEL_TABLE.txt (okunur tablo), results/level_table.csv (bütün satırlar), results/machine.txt, results/data.txt,

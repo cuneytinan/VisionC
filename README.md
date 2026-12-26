@@ -8,16 +8,16 @@ A lossless DNA compressor. One C file, no dependencies, no floating point.
 
 - Compresses FASTA files (multi-record, soft-masked lowercase, N/IUPAC letters, CRLF line endings) and plain sequences so
   that they come back **byte for byte**. Files that are not DNA (protein, text, binary) go through a general text model.
-- The core is integer-only: in 12 compiler/processor variants (gcc and clang, -O0…-O3, -ffast-math; x86-64, ARM64,
+- The core is integer-only: in 13 compiler/processor variants (gcc and clang, -O0…-O3, -ffast-math; x86-64, ARM64,
   big-endian s390x, 32-bit x86 and ARM) the same input gives a **byte-identical file**. A file compressed on one machine
   opens on another.
 - Six levels, from `-0` (2 bits per base without pattern search, at disk speed) to `-5` (best ratio). The default `-2`
   brings the whole human genome to 1.458 bits/base in about 7 minutes with 1.5 GiB of memory, `-3` to 1.413 bits/base in about
   14 minutes; `-5` reaches 1.367 bits/base with 11.3 GiB: 1.22% smaller than JARVIS3's file on the same machine, in 337 minutes
-  instead of 413.
+  instead of 413 (measured before 0.19; see the note below).
 - Recognizes protein-coding sequence (codon model): it tracks the reading frame and the strand. Bacterial genomes shrink by
   2.4–3.3%; no effect on human DNA.
-- Version: **0.18**.
+- Version: **0.19**.
 
 ## Measurements on our machine
 
@@ -25,6 +25,14 @@ All measurements on one machine: an HP Victus laptop, AMD Ryzen 7 8845HS (8 core
 WSL2 on Windows (Ubuntu, 23 GB of memory given to WSL), gcc 15.2.0 (`-O3 -march=native`). VisionC runs on a single thread.
 Every row: compress, decompress, compare byte for byte with the original; all identical. Kit in `kit_levels/`, raw rows in
 `results/level_table_v018.csv`.
+
+**0.19 (December 2026): `-4` and `-5` are 1.5–2.3 times as fast and use less memory; the files are the same.** In the tables and
+comparisons below, the time and memory of these two levels were measured before 0.19 and have not been re-measured yet. Measured
+with 0.19 on the same laptop so far, as compression / decompression / peak memory (0.18 in the same run in parentheses): E. coli,
+`-4` 5.6 s / 5.6 s / 604 MB (10.3 s / 8.6 s / 605 MB); chromosome 21, `-4` 56 s / 57 s / 612 MB (115 s / 108 s / 621 MB) and `-5`
+67 s / 68 s / 740 MB (152 s / 156 s / 749 MB); whole genome, `-4` 100 min / 103 min / 2.8 GiB, decompressed and compared with the
+original (0.18, in the table below: 175 min / 174 min / 3.5 GiB). These 0.19 runs were made with other programs open on the
+machine. The whole-genome `-5` run has not been repeated with 0.19 yet. Levels `-0` to `-3` have not changed.
 
 **Whole human genome** (T2T-CHM13 v2.0, 3,117,292,120 bases):
 
@@ -37,8 +45,9 @@ Every row: compress, decompress, compare byte for byte with the original; all id
 | `-4` | 541,699,580 | 1.3902 | 175.4 min | 173.5 min | 3.5 GiB |
 | **`-5`** | **532,563,940** | **1.3667** | **336.6 min** | **336.0 min** | **11.3 GiB** |
 
-All rows were measured with nothing else running on the machine. The `-5` row was measured with the build just before this
-release; the code of that level has not changed since.
+All rows were measured with nothing else running on the machine. The `-4` and `-5` rows were measured before 0.19 (`-5` with the
+build just before 0.18, which did not change the code of that level). 0.19 is faster and uses less memory at these two levels
+(note above).
 
 **Ratio per level on other data** (bits/base; file sizes do not depend on the machine):
 
@@ -180,7 +189,9 @@ Raw measurements are in `results/`: VisionC in `level_table_v018.txt`; JARVIS3 a
 gcc -O3 -march=native -o visionc src/visionc.c
 ```
 
-clang works too. `-march=native` is only for speed; the output file does not depend on build options. Tested on Linux
+clang works too. `-march=native` is only for speed; the output file does not depend on build options. Since 0.19 the main
+model (`-4`, `-5`) uses AVX2 when the build enables it (64-bit x86, gcc or clang; `-march=native` or `-mavx2`); otherwise it
+runs plain C and writes the same files. Tested on Linux
 x86-64, and cross-compiled and run under emulation for ARM64, big-endian s390x and 32-bit x86/ARM. Works on Windows through
 WSL; not tested with native Windows compilers or on macOS.
 
@@ -197,8 +208,8 @@ visionc d output.vc restored            decompress (stops with an error and writ
 | `-H` / `-K` / `-T` | Bits of the context tables / k=20 index / match table (default: by sequence length, at most 22). |
 
 Limits: input up to ~4.29 GB. The whole sequence is kept in memory at 2 bits per base: ~0.25 bytes per base (`-0`, `-1`),
-~0.5 bytes + tables in the main model and in `-2` and `-3` (whole human genome: `-0` 0.7 GiB, `-2` 1.5 GiB, `-3` 1.7 GiB,
-`-4` 3.5 GiB, `-5` 11.3 GiB).
+~0.5 bytes + tables in `-2` and `-3`, ~0.25 bytes + tables in the main model since 0.19 (whole human genome: `-0` 0.7 GiB,
+`-2` 1.5 GiB, `-3` 1.7 GiB, `-4` 2.8 GiB, `-5` 11.3 GiB before 0.19).
 
 ## How it works
 
@@ -265,10 +276,11 @@ and `src/visionc.c`.
 
 ## Verification
 
-- **Portability matrix** (`src/test/portability.sh`): 12 compiler/architecture variants × 192 files; the compressed files
+- **Portability matrix** (`src/test/portability.sh`): 13 compiler/architecture variants × 192 files; the compressed files
   are byte-identical and all decompress correctly. In addition, on data longer than 2^20 bases the default path (verified
-  candidates and pattern choice) gives the same file across compiler and architecture variants. Latest result:
-  `results/portability_v018.txt`.
+  candidates and pattern choice) gives the same file across compiler and architecture variants. One variant runs the AVX2
+  path of 0.19 under the sanitizers; that path writes the same files as the plain C path and as 0.18. Latest result:
+  `results/portability_v019.txt`.
 - **Level table** (`kit_levels/`): 32 datasets × 6 levels; every measurement was decompressed and compared with the original.
 - **Corrupt and random input test** (`src/test/fuzz.py`): with a UBSan + ASan build, random FASTA/binary files, random
   options and corrupted .vc files; 0 errors.
@@ -319,15 +331,16 @@ Kayıpsız DNA sıkıştırıcı. Tek C dosyası, bağımlılık yok, kayan nokt
 
 - FASTA dosyalarını (çok kayıtlı, küçük harf maskeli, N/IUPAC harfli, CRLF satır sonlu) ve düz dizileri **bayt bayt**
   geri getirecek şekilde sıkıştırır. DNA olmayan dosyaları (protein, metin, ikili) genel bir metin modeliyle sıkıştırır.
-- Çekirdek tamamen tamsayıdır: 12 derleyici/işlemci varyantında (gcc ve clang, -O0…-O3, -ffast-math; x86-64, ARM64,
+- Çekirdek tamamen tamsayıdır: 13 derleyici/işlemci varyantında (gcc ve clang, -O0…-O3, -ffast-math; x86-64, ARM64,
   büyük-endian s390x, 32 bit x86 ve ARM) aynı girdi **bayt bayt aynı dosyayı** üretir. Bir makinede sıkıştırılan dosya
   başka bir makinede açılır.
 - Altı seviye: `-0` (desen aramadan 2 bit, disk hızında) ile `-5` (en iyi oran) arası. Varsayılan `-2` bütün insan
   genomunu yaklaşık 7 dakikada ve 1,5 GiB bellekle 1,458 bit/baza indirir, `-3` yaklaşık 14 dakikada 1,413 bit/baza; `-5`
-  1,367 bit/baza, 11,3 GiB bellekle: JARVIS3'ün aynı makinedeki dosyasından %1,22 küçük, 413 yerine 337 dakikada.
+  1,367 bit/baza, 11,3 GiB bellekle: JARVIS3'ün aynı makinedeki dosyasından %1,22 küçük, 413 yerine 337 dakikada (0.19'dan
+  önce ölçüldü; aşağıdaki nota bakın).
 - Protein kodlayan diziyi tanır (kodon modeli): okuma çerçevesini ve zinciri izler. Bakteri genomlarında dosya %2,4–3,3
   küçülür; insan DNA'sında etkisizdir.
-- Sürüm: **0.18**.
+- Sürüm: **0.19**.
 
 ## Kendi makinemizde ölçümler
 
@@ -335,6 +348,14 @@ Bütün ölçümler tek makinede: HP Victus dizüstü bilgisayar, AMD Ryzen 7 88
 32 GB RAM; Windows'ta WSL2 (Ubuntu, WSL'ye 23 GB bellek), gcc 15.2.0 (`-O3 -march=native`). VisionC tek iş parçacığıyla
 çalışır. Her satır: sıkıştır, aç, özgün diziyle bayt bayt karşılaştır; hepsi aynı çıktı. Kit `kit_levels/`, ham satırlar
 `results/level_table_v018.csv`.
+
+**0.19 (Aralık 2026): `-4` ve `-5` 1,5–2,3 kat hızlı ve daha az bellek kullanıyor; dosyalar aynı.** Aşağıdaki tablolarda ve
+karşılaştırmalarda bu iki seviyenin süresi ve belleği 0.19'dan önce ölçüldü, henüz yeniden ölçülmedi. Aynı dizüstünde 0.19 ile
+şimdiye kadar ölçülenler, sıkıştırma / açma / tepe bellek olarak (parantez içinde aynı koşudaki 0.18): E. coli, `-4` 5,6 s / 5,6 s
+/ 604 MB (10,3 s / 8,6 s / 605 MB); 21. kromozom, `-4` 56 s / 57 s / 612 MB (115 s / 108 s / 621 MB) ve `-5` 67 s / 68 s / 740 MB
+(152 s / 156 s / 749 MB); bütün genom, `-4` 100 dk / 103 dk / 2,8 GiB, açılıp özgün diziyle karşılaştırıldı (0.18, aşağıdaki
+tabloda: 175 dk / 174 dk / 3,5 GiB). Bu 0.19 ölçümleri makinede başka programlar açıkken yapıldı. Bütün genomun `-5` koşusu 0.19
+ile henüz yinelenmedi. `-0`–`-3` değişmedi.
 
 **Bütün insan genomu** (T2T-CHM13 v2.0, 3.117.292.120 baz):
 
@@ -347,8 +368,8 @@ Bütün ölçümler tek makinede: HP Victus dizüstü bilgisayar, AMD Ryzen 7 88
 | `-4` | 541.699.580 | 1,3902 | 175,4 dk | 173,5 dk | 3,5 GiB |
 | **`-5`** | **532.563.940** | **1,3667** | **336,6 dk** | **336,0 dk** | **11,3 GiB** |
 
-Bütün satırlar makinede başka iş yokken ölçüldü. `-5` satırı bu sürümden hemen önceki derlemeyle ölçüldü; o seviyenin kodu o
-günden beri değişmedi.
+Bütün satırlar makinede başka iş yokken ölçüldü. `-4` ve `-5` satırları 0.19'dan önce ölçüldü (`-5`, 0.18'den hemen önceki
+derlemeyle; 0.18 o seviyenin kodunu değiştirmedi). 0.19 bu iki seviyede daha hızlı ve daha az bellek kullanıyor (yukarıdaki not).
 
 **Seviye başına oran, başka verilerde** (bit/baz; dosya boyu makineden bağımsızdır):
 
@@ -486,7 +507,9 @@ Ham ölçümler `results/`'ta: VisionC `level_table_v018.txt`; JARVIS3 ve öteki
 gcc -O3 -march=native -o visionc src/visionc.c
 ```
 
-clang da olur. `-march=native` yalnız hız içindir; çıktı dosyası derleme seçeneklerinden etkilenmez. Linux x86-64'te, ayrıca
+clang da olur. `-march=native` yalnız hız içindir; çıktı dosyası derleme seçeneklerinden etkilenmez. 0.19'dan beri ana model
+(`-4`, `-5`), derleme açıyorsa AVX2 kullanır (64 bit x86, gcc ya da clang; `-march=native` ya da `-mavx2`); açmıyorsa düz C
+ile koşar ve aynı dosyaları yazar. Linux x86-64'te, ayrıca
 ARM64, büyük-endian s390x ve 32 bit x86/ARM için çapraz derlenip öykünücüde sınandı. Windows'ta WSL ile çalışır; Windows'un kendi
 derleyicileriyle ve macOS'ta sınanmadı.
 
@@ -502,8 +525,9 @@ visionc d cikti.vc geri                   aç (özet tutmazsa hata verir ve dosy
 | `-q` | Sessiz: yalnız tek satır sonuç (`SONUC ...`). |
 | `-H` / `-K` / `-T` | Bağlam tabloları / k=20 dizini / eşleşme tablosu bit sayısı (varsayılan: dizi boyuna göre, en çok 22). |
 
-Sınırlar: girdi en fazla ~4,29 GB. Dizinin tamamı bellekte 2 bit/baz tutulur: baz başına ~0,25 bayt (`-0`, `-1`), ana modelde ve
-`-2` ile `-3`'te ~0,5 bayt + tablolar (bütün insan genomu: `-0` 0,7 GiB, `-2` 1,5 GiB, `-3` 1,7 GiB, `-4` 3,5 GiB, `-5` 11,3 GiB).
+Sınırlar: girdi en fazla ~4,29 GB. Dizinin tamamı bellekte 2 bit/baz tutulur: baz başına ~0,25 bayt (`-0`, `-1`), `-2` ile
+`-3`'te ~0,5 bayt + tablolar, ana modelde 0.19'dan beri ~0,25 bayt + tablolar (bütün insan genomu: `-0` 0,7 GiB, `-2` 1,5 GiB,
+`-3` 1,7 GiB, `-4` 2,8 GiB, `-5` 0.19'dan önce 11,3 GiB).
 
 ## Nasıl çalışır
 
@@ -566,9 +590,10 @@ yüzden sonuç her yerde aynıdır. Dosya biçiminin ve modelin tam tanımı: `s
 
 ## Doğrulama
 
-- **Taşınabilirlik matrisi** (`src/test/portability.sh`): 12 derleme/mimari varyantı × 192 dosya; sıkıştırılmış dosyalar
+- **Taşınabilirlik matrisi** (`src/test/portability.sh`): 13 derleme/mimari varyantı × 192 dosya; sıkıştırılmış dosyalar
   bayt bayt aynı ve hepsi doğru açılıyor. Ayrıca 2^20 bazdan uzun verilerde varsayılan yol (doğrulamalı aday ve desen seçimi)
-  derleyici ve mimari varyantları arasında aynı dosyayı veriyor. Son sonuç: `results/portability_v018.txt`.
+  derleyici ve mimari varyantları arasında aynı dosyayı veriyor. Varyantlardan biri 0.19'un AVX2 yolunu temizleyicilerle
+  koşar; bu yol düz C yoluyla ve 0.18 ile aynı dosyaları yazıyor. Son sonuç: `results/portability_v019.txt`.
 - **Seviye tablosu** (`kit_levels/`): 32 veri × 6 seviye; her ölçüm açılıp özgün diziyle karşılaştırıldı.
 - **Bozuk ve rastgele girdi testi** (`src/test/fuzz.py`): UBSan + ASan derlemesiyle rastgele FASTA/ikili dosyalar, rastgele
   seçenekler ve bozulmuş .vc dosyaları; hata 0.

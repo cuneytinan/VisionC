@@ -5,6 +5,7 @@
 # 2) Sağlamlık: temizleyicili (UBSan+ASan) derlemeyle bulanık test (rastgele FASTA/ikili gidiş-dönüş + bozulmuş .vc).
 # Kullanım: portability.sh visionc.c girdi_klasoru [is_klasoru]   (girdiler: make_inputs.py)
 # Gerekli (yoksa o varyant atlanır): gcc, clang, aarch64/s390x/i686/arm-linux-gnueabihf çapraz gcc, qemu-user, python3.
+# gcc_ubsan_asan_avx2 (0.19'dan beri): ana modelin AVX2 yolunu temizleyicilerle koşar; AVX2'li 64 bit x86 işlemci ister.
 set -u
 SRC=$(readlink -f "$1"); GD=$(readlink -f "$2"); W=${3:-/tmp/vc_tasinabilirlik}
 BURASI=$(dirname "$(readlink -f "$0")")
@@ -18,6 +19,7 @@ VARYANT=(
 "clang_O2|clang|-O2|"
 "clang_O3_native_fastmath|clang|-O3 -march=native -ffast-math|"
 "gcc_ubsan_asan|gcc|-O1 -g -fsanitize=undefined,address -fno-sanitize-recover=all|"
+"gcc_ubsan_asan_avx2|gcc|-O1 -g -mavx2 -fsanitize=undefined,address -fno-sanitize-recover=all|"
 "arm64|aarch64-linux-gnu-gcc|-O2 -static|qemu-aarch64"
 "s390x_buyuk_endian|s390x-linux-gnu-gcc|-O2 -static|qemu-s390x"
 "i686_32bit|i686-linux-gnu-gcc|-O2 -static|qemu-i386"

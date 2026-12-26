@@ -1,12 +1,14 @@
-# VisionC 0.18 tasinabilirlik matrisi — 2026-12-22
-# kaynak: src/visionc.c 0.18 sha256 7a2c61c4d547162d (seviyeler 0-5, varsayilan -2; -3 guclu hizli cekirdek; -4, -5 0.17 ile ayni dosya)
-#   olculen kaynak 0.18-aday2 (sha256 361279967e6334dc): yayimlanan 0.18'den yalniz surum adinda ve bir yorumda ayrilir, ayni dosyalari uretir.
+# VisionC 0.19 tasinabilirlik matrisi — 2026-12-25
+# kaynak: src/visionc.c 0.19 sha256 d9768fc438c37903 (0.18 + ana modelde hiz: seviye 4 ve 5 ayni dosyalari yazar; seviye 0-3 degismedi)
 # komut: python3 src/test/make_inputs.py /tmp/g data && src/test/portability.sh src/visionc.c /tmp/g
-# 192 dosya: 12 girdi x 5 ayar (-5, -0, -1, -2, -3) + 44 ayar kumesi x 3 girdi (yeni: guclu cekirdegin acik ayarlari, desenleri ve ek bilesenleri;
-#   0.17'nin kaldirilan hafif -3'unun yolu acik ayarla).
-# Bulanik test (guclu cekirdegin alanlari dahil; 300 gidis-donus, 600 bozuk dosya; tohum 7): hata 0.
-# Varsayilan yol (>= 2^20 baz: H. influenzae -5/-4/-3/-2, M. tuberculosis -4/-3/-2, E. coli -5/-3, insan chr21 5 M -2/-3/-4): yerli varyantlar
-#   95 esit, 0 farkli; acma 28 dogru. Capraz (arm64, s390x, i686, armhf; qemu; 8 is): 32 esit, 0 farkli; acma 32 dogru.
+#   (yeni varyant: gcc_ubsan_asan_avx2 = ayni temizleyiciler + -mavx2; ana modelin AVX2 yolu temizleyicilerle)
+# 192 dosya: 12 girdi x 5 ayar (-5, -0, -1, -2, -3) + 44 ayar kumesi x 3 girdi.
+# Surumler arasi: 0.19'un gcc_O2 ciktilari = 0.18'in gcc_O2 ciktilari, 192 dosya, 0 farkli.
+# Bulanik test (300 gidis-donus, 600 bozuk dosya; tohum 7): hata 0.
+# Varsayilan yol (>= 2^20 baz: H. influenzae -5/-4/-3/-2, E. coli -4/-5, insan chr21 5 M -4/-5/-2/-3): yerli varyantlar
+#   68 esit, 0 farkli; acma 34 dogru. Capraz (arm64, s390x, i686, armhf; qemu; H. influenzae -5/-4/-2, E. coli -4,
+#   chr21 5 M -5/-2): 24 esit, 0 farkli; acma 24 dogru.
+# AVX2 yolu (gcc -O3 -march=native) ile duz C yolu (gcc -O2; -DVC_SKALER) ayni dosyalari yazar: 54 gercek veri/ayar (4,6 M-38 M baz dahil).
 
 varyant                      sikistirma=referans    referansi acma        
 gcc_O0                       192 esit, 0 farkli     192 dogru, 0 yanlis   
@@ -17,6 +19,7 @@ gcc_O3_native_fastmath       192 esit, 0 farkli     192 dogru, 0 yanlis
 clang_O2                     192 esit, 0 farkli     192 dogru, 0 yanlis   
 clang_O3_native_fastmath     192 esit, 0 farkli     192 dogru, 0 yanlis   
 gcc_ubsan_asan               192 esit, 0 farkli     192 dogru, 0 yanlis   
+gcc_ubsan_asan_avx2          192 esit, 0 farkli     192 dogru, 0 yanlis   
 arm64                        192 esit, 0 farkli     192 dogru, 0 yanlis   
 s390x_buyuk_endian           192 esit, 0 farkli     192 dogru, 0 yanlis   
 i686_32bit                   192 esit, 0 farkli     192 dogru, 0 yanlis   
@@ -25,4 +28,4 @@ armhf_32bit                  192 esit, 0 farkli     192 dogru, 0 yanlis
 Saglamlik (gcc_ubsan_asan):
 bulanik: 300 gidis-donus, 600 bozuk dosya; hata 0
 
-SONUC: HEPSI TAMAM (12 varyant)
+SONUC: HEPSI TAMAM (13 varyant)
