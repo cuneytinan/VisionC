@@ -1,14 +1,16 @@
-# VisionC 0.19 tasinabilirlik matrisi — 2026-12-25
-# kaynak: src/visionc.c 0.19 sha256 d9768fc438c37903 (0.18 + ana modelde hiz: seviye 4 ve 5 ayni dosyalari yazar; seviye 0-3 degismedi)
+# VisionC 0.20 tasinabilirlik matrisi — 2026-12-26
+# kaynak: src/visionc.c 0.20 sha256 ccdf68567ec8712a (0.19 + ana modelde hiz, seviye 2 ve 3'te daha az bellek: ayni dosyalar;
+#   seviye 4, 2^28 bazdan uzun dizide 64 isaretci + 16 yuva: yalniz o dosyalar degisti)
 # komut: python3 src/test/make_inputs.py /tmp/g data && src/test/portability.sh src/visionc.c /tmp/g
-#   (yeni varyant: gcc_ubsan_asan_avx2 = ayni temizleyiciler + -mavx2; ana modelin AVX2 yolu temizleyicilerle)
 # 192 dosya: 12 girdi x 5 ayar (-5, -0, -1, -2, -3) + 44 ayar kumesi x 3 girdi.
-# Surumler arasi: 0.19'un gcc_O2 ciktilari = 0.18'in gcc_O2 ciktilari, 192 dosya, 0 farkli.
+# Surumler arasi: 0.20'nin gcc_O2 ciktilari = 0.18'in gcc_O2 ciktilari, 192 dosya, 0 farkli.
 # Bulanik test (300 gidis-donus, 600 bozuk dosya; tohum 7): hata 0.
 # Varsayilan yol (>= 2^20 baz: H. influenzae -5/-4/-3/-2, E. coli -4/-5, insan chr21 5 M -4/-5/-2/-3): yerli varyantlar
 #   68 esit, 0 farkli; acma 34 dogru. Capraz (arm64, s390x, i686, armhf; qemu; H. influenzae -5/-4/-2, E. coli -4,
 #   chr21 5 M -5/-2): 24 esit, 0 farkli; acma 24 dogru.
-# AVX2 yolu (gcc -O3 -march=native) ile duz C yolu (gcc -O2; -DVC_SKALER) ayni dosyalari yazar: 54 gercek veri/ayar (4,6 M-38 M baz dahil).
+# AVX2 yolu (gcc -O3 -march=native) ile duz C yolu (gcc -O2; -DVC_SKALER) ayni dosyalari yazar: 54 gercek veri/ayar (4,6 M-38 M baz dahil);
+#   seviye 0-3: 74 veri/ayar (16 veri x 4 seviye + ozel ayarlar), iki derlemede. Bu dosyalar 0.18'inkilerle ayni.
+# Butun insan genomu (T2T-CHM13 v2.0, 3.117.292.120 baz), -4 (gcc -O3 -march=native): 538.445.646 bayt; acildi, ozgun diziyle ayni.
 
 varyant                      sikistirma=referans    referansi acma        
 gcc_O0                       192 esit, 0 farkli     192 dogru, 0 yanlis   

@@ -20,8 +20,9 @@ All numbers are little-endian. `vu` = unsigned LEB128 (7 bits per byte, low bits
 7 = main model + verified candidates (since 0.17, in the levels of the main model when n ≥ 2^20 bases; shorter sequences are
 written in format 6 and the file is identical to 0.16's). 0, 1, 2 and 5 were used in development versions; the decoder rejects
 them and they will not be reused. The 0.18 decoder opens every file of 0.16 and 0.17; 0.16 does not know format 7 or ids 3 and 4
-of format 4, and 0.17 does not know ids 5 and 6 of format 4 (from 0.18, level 3). 0.19 writes and reads exactly the same files
-as 0.18; it differs only in speed and memory.
+of format 4, and 0.17 does not know ids 5 and 6 of format 4 (from 0.18, level 3). 0.19 and 0.20 use the same format and differ from
+0.18 in speed and memory; the only files that changed are those of `-4` on sequences longer than 2^28 bases (0.20 chooses other
+settings there; they are in the header, so 0.17 and later open these files).
 
 **mode 2:** followed by the `size` bytes of the original file.
 **mode 1:** followed by the whole file as a single stream coded with the text model (§4), up to the end of the file.
@@ -148,7 +149,8 @@ second mixer + SSE + indel; when n ≥ 2^20 bases the seed pattern is chosen wit
 2·c3 > c2 + c4, otherwise the general pattern; a contiguous seed on shorter sequences); the codon model (b3) is turned on if the codon
 pattern was chosen or if n < 2^24. `-4` and `-5` are the main model (correction table and codon model on; since 0.17, format 7 with
 verified candidates and a seed pattern when n ≥ 2^20 bases): `-4` RMAX 32, S11 8; `-5` best ratio (RMAX 64, S11 16). `-4` writes the
-full settings block with b2 = 0. From 0.17 to 0.18: the old `-3` (the light setting of the main model: K2 0, MX 2, SSE off, ir 0,
+full settings block with b2 = 0. Since 0.20, on sequences longer than 2^28 bases `-4` also uses RMAX 64 and S11 16 (the default
+settings, so b2 = 1); its table sizes stay those of `-4`. From 0.17 to 0.18: the old `-3` (the light setting of the main model: K2 0, MX 2, SSE off, ir 0,
 RMAX 16, S11 8, tables of at most 20 bits, verification threshold 20) was removed and replaced by the strong fast core; `-4` and `-5`
 are the same (the files are byte-identical); files of the old `-3` still open (their settings are in the header). From 0.15 to 0.16:
 the old `-4` (RMAX 16, S11 8, K2 0) was removed, `-5` → `-4`, `-6` → `-5`; the boundary level (`-7`: an encoder that compresses the
@@ -300,8 +302,9 @@ Bütün sayılar küçük-endian. `vu` = işaretsiz LEB128 (7 bit/bayt, düşük
 model (seviye 4 ve 5; 0.17'nin kaldırılan 3'ü de), metin kipi (kip 1), sakla kipi (kip 2) ve baz içermeyen dosya; 7 = ana model + doğrulamalı aday (0.17'den
 beri ana modelin seviyelerinde, n ≥ 2^20 bazda; daha kısa dizide biçim 6 yazılır ve dosya 0.16'nınkiyle aynıdır). 0, 1, 2 ve 5 geliştirme
 sürümlerinde kullanıldı; açıcı bunları reddeder ve ileride yeniden kullanılmazlar. 0.18'in açıcısı 0.16 ve 0.17'nin bütün dosyalarını
-açar; 0.16 biçim 7'yi ve biçim 4'ün kimlik 3 ve 4'ünü, 0.17 biçim 4'ün kimlik 5 ve 6'sını (0.18'den, seviye 3) tanımaz. 0.19, 0.18 ile
-birebir aynı dosyaları yazar ve açar; yalnız hızı ve belleği farklıdır.
+açar; 0.16 biçim 7'yi ve biçim 4'ün kimlik 3 ve 4'ünü, 0.17 biçim 4'ün kimlik 5 ve 6'sını (0.18'den, seviye 3) tanımaz. 0.19 ve 0.20
+aynı biçimi kullanır, 0.18'den hız ve bellekte ayrılır; değişen tek dosyalar 2^28 bazdan uzun dizide `-4`'ünkilerdir (0.20 orada başka
+ayar seçer; ayar başlıktadır, 0.17 ve sonrası bu dosyaları açar).
 
 **kip 2:** ardından özgün dosyanın `boy` baytı.
 **kip 1:** ardından bütün dosya, metin modeliyle (§4) tek akış olarak, dosya sonuna kadar.
@@ -420,7 +423,8 @@ yalnız deney için `DNACM_HSP` ile seçilir); `-3` güçlü hızlı çekirdekti
 indel; n ≥ 2^20 bazda tohum deseni ana modelin kuralıyla seçilir (2·c3 > c2 + c4 ise kodon deseni, değilse genel desen; daha kısa
 dizide bitişik tohum); kodon modeli (b3) kodon deseni seçildiyse ya da n < 2^24 ise açılır. `-4` ve `-5` ana modeldir (düzeltme tablosu ve kodon
 modeli açık; 0.17'den beri n ≥ 2^20 bazda doğrulamalı aday ve tohum deseniyle biçim 7): `-4` RMAX 32, S11 8; `-5` en iyi oran
-(RMAX 64, S11 16). `-4` b2 = 0 ile tam ayar bloğunu yazar. 0.17'den 0.18'e: eski `-3` (ana modelin hafif ayarı: K2 0, MX 2, SSE
+(RMAX 64, S11 16). `-4` b2 = 0 ile tam ayar bloğunu yazar. 0.20'den beri 2^28 bazdan uzun dizide `-4` de RMAX 64 ve S11 16 kullanır
+(varsayılan ayar, yani b2 = 1); tablo boyları `-4`'ünki olarak kalır. 0.17'den 0.18'e: eski `-3` (ana modelin hafif ayarı: K2 0, MX 2, SSE
 kapalı, ir 0, RMAX 16, S11 8, tablolar en çok 20 bit, doğrulama eşiği 20) kaldırıldı, yerine güçlü hızlı çekirdek geldi; `-4` ve
 `-5` aynı (dosyalar bayt bayt aynı); eski `-3`'ün dosyaları açılır (ayarları başlıkta). 0.15'ten 0.16'ya: eski `-4` (RMAX 16, S11 8, K2 0) kaldırıldı, `-5` → `-4`, `-6` → `-5`; sınır seviyesi (`-7`: ilk 64 M bazı birkaç ayar
 adayıyla sıkıştırıp en küçüğünü seçen kodlayıcı) kapalı, yeni tasarımını bekliyor. Biçim değişmedi; eski dosyalar açılır.

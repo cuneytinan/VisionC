@@ -14,10 +14,10 @@ A lossless DNA compressor. One C file, no dependencies, no floating point.
 - Six levels, from `-0` (2 bits per base without pattern search, at disk speed) to `-5` (best ratio). The default `-2`
   brings the whole human genome to 1.458 bits/base in about 7 minutes with 1.5 GiB of memory, `-3` to 1.413 bits/base in about
   14 minutes; `-5` reaches 1.367 bits/base with 11.3 GiB: 1.22% smaller than JARVIS3's file on the same machine, in 337 minutes
-  instead of 413 (measured before 0.19; see the note below).
+  instead of 413 (measured with 0.18; faster since then, see the note below).
 - Recognizes protein-coding sequence (codon model): it tracks the reading frame and the strand. Bacterial genomes shrink by
   2.4–3.3%; no effect on human DNA.
-- Version: **0.19**.
+- Version: **0.20**.
 
 ## Measurements on our machine
 
@@ -26,13 +26,25 @@ WSL2 on Windows (Ubuntu, 23 GB of memory given to WSL), gcc 15.2.0 (`-O3 -march=
 Every row: compress, decompress, compare byte for byte with the original; all identical. Kit in `kit_levels/`, raw rows in
 `results/level_table_v018.csv`.
 
-**0.19 (December 2026): `-4` and `-5` are 1.5–2.3 times as fast and use less memory; the files are the same.** In the tables and
-comparisons below, the time and memory of these two levels were measured before 0.19 and have not been re-measured yet. Measured
-with 0.19 on the same laptop so far, as compression / decompression / peak memory (0.18 in the same run in parentheses): E. coli,
-`-4` 5.6 s / 5.6 s / 604 MB (10.3 s / 8.6 s / 605 MB); chromosome 21, `-4` 56 s / 57 s / 612 MB (115 s / 108 s / 621 MB) and `-5`
-67 s / 68 s / 740 MB (152 s / 156 s / 749 MB); whole genome, `-4` 100 min / 103 min / 2.8 GiB, decompressed and compared with the
-original (0.18, in the table below: 175 min / 174 min / 3.5 GiB). These 0.19 runs were made with other programs open on the
-machine. The whole-genome `-5` run has not been repeated with 0.19 yet. Levels `-0` to `-3` have not changed.
+**The tables and comparisons below were measured with 0.18 and have not been re-measured yet.** Since then:
+
+- **0.19:** `-4` and `-5` are 1.5–2.3 times as fast and use less memory; the files are the same. Measured on the same laptop, as
+  compression / decompression / peak memory (0.18 in the same run in parentheses): E. coli, `-4` 5.6 s / 5.6 s / 604 MB (10.3 s /
+  8.6 s / 605 MB); chromosome 21, `-4` 56 s / 57 s / 612 MB (115 s / 108 s / 621 MB) and `-5` 67 s / 68 s / 740 MB (152 s / 156 s
+  / 749 MB); whole genome, `-4` 100 min / 103 min / 2.8 GiB (0.18: 175 min / 174 min / 3.5 GiB). These runs were made with other
+  programs open on the machine.
+- **0.20, speed and memory (same files):** `-4` and `-5` are faster again. Measured on this laptop by interleaving the code of
+  0.19 and 0.20 block by block in one run, with other programs running: on chromosome 21 `-4` takes 14% less time, compressing and
+  decompressing, and `-5` 12% less (compression); on E. coli `-4` takes 16% less (compression); on the first 20 M bases of the
+  genome with the whole-genome table sizes `-4` takes 9% less and `-5` 8% less, compressing and decompressing. `-2` and `-3` no
+  longer keep a second copy of the sequence: on the whole genome their peak memory falls from 1.5 to 0.8 GiB and from 1.7 to 1.0
+  GiB (measured on a 2-core virtual machine).
+- **0.20, `-4` on long sequences:** above 2^28 (268 M) bases `-4` now uses 64 pointers and 16 index slots instead of 32 and 8. The
+  whole human genome goes from 541,699,580 to **538,445,646 bytes** (1.3818 bits/base, 0.60% smaller; 0.13% smaller than JARVIS3's
+  file in the comparison below) with 2.9 GiB of memory; decompressed and compared with the original on the virtual machine. Its
+  time on this laptop has not been measured yet. On shorter sequences `-4` writes the same files as before.
+- The whole-genome `-5` run has not been repeated since 0.18; the code of 0.19 and 0.20 writes the same `-5` files on every
+  dataset tried (up to the first 40 M bases of the genome with the whole-genome table sizes).
 
 **Whole human genome** (T2T-CHM13 v2.0, 3,117,292,120 bases):
 
@@ -45,9 +57,9 @@ machine. The whole-genome `-5` run has not been repeated with 0.19 yet. Levels `
 | `-4` | 541,699,580 | 1.3902 | 175.4 min | 173.5 min | 3.5 GiB |
 | **`-5`** | **532,563,940** | **1.3667** | **336.6 min** | **336.0 min** | **11.3 GiB** |
 
-All rows were measured with nothing else running on the machine. The `-4` and `-5` rows were measured before 0.19 (`-5` with the
-build just before 0.18, which did not change the code of that level). 0.19 is faster and uses less memory at these two levels
-(note above).
+All rows were measured with 0.18 (`-5` with the build just before it, which did not change the code of that level), with nothing
+else running on the machine. Since then `-4` and `-5` became faster, `-2` to `-5` use less memory and the whole-genome `-4` file
+became smaller (note above).
 
 **Ratio per level on other data** (bits/base; file sizes do not depend on the machine):
 
@@ -109,6 +121,8 @@ release of that date and the same preprocessing, and reproduced its published re
   entry in the HumanGenome table (538,155,679 bytes).
 - **Fast end:** the `-2` file is 5.4% larger than JARVIS3's, in ~1/60 of the time and with a ninth of the memory; the `-3`
   file is 2.1% larger, in ~1/29 of the time and with an eighth of the memory.
+- **Since 0.20** the `-4` file is 538,445,646 bytes with 2.9 GiB of memory: 0.13% smaller than JARVIS3's. Its time on this machine
+  has not been measured yet, so the table keeps the 0.18 row.
 - JARVIS3 was measured on a different day with a browser open, so its times are approximate
   (`results/t2t_kit_result.txt`). Byte counts do not depend on the machine.
 
@@ -207,9 +221,9 @@ visionc d output.vc restored            decompress (stops with an error and writ
 | `-q` | Quiet: a single result line (`SONUC ...`). |
 | `-H` / `-K` / `-T` | Bits of the context tables / k=20 index / match table (default: by sequence length, at most 22). |
 
-Limits: input up to ~4.29 GB. The whole sequence is kept in memory at 2 bits per base: ~0.25 bytes per base (`-0`, `-1`),
-~0.5 bytes + tables in `-2` and `-3`, ~0.25 bytes + tables in the main model since 0.19 (whole human genome: `-0` 0.7 GiB,
-`-2` 1.5 GiB, `-3` 1.7 GiB, `-4` 2.8 GiB, `-5` 11.3 GiB before 0.19).
+Limits: input up to ~4.29 GB. The whole sequence is kept in memory at 2 bits per base: ~0.25 bytes per base, plus the tables of
+the level (whole human genome: `-0` 0.7 GiB, `-1` 0.8 GiB, `-2` 0.8 GiB, `-3` 1.0 GiB, `-4` 2.9 GiB; `-5` 11.3 GiB with 0.18, not
+re-measured since).
 
 ## How it works
 
@@ -279,8 +293,8 @@ and `src/visionc.c`.
 - **Portability matrix** (`src/test/portability.sh`): 13 compiler/architecture variants × 192 files; the compressed files
   are byte-identical and all decompress correctly. In addition, on data longer than 2^20 bases the default path (verified
   candidates and pattern choice) gives the same file across compiler and architecture variants. One variant runs the AVX2
-  path of 0.19 under the sanitizers; that path writes the same files as the plain C path and as 0.18. Latest result:
-  `results/portability_v019.txt`.
+  path under the sanitizers; that path writes the same files as the plain C path. The files of 0.20 are those of 0.18, except
+  `-4` on sequences longer than 2^28 bases. Latest result: `results/portability_v020.txt`.
 - **Level table** (`kit_levels/`): 32 datasets × 6 levels; every measurement was decompressed and compared with the original.
 - **Corrupt and random input test** (`src/test/fuzz.py`): with a UBSan + ASan build, random FASTA/binary files, random
   options and corrupted .vc files; 0 errors.
@@ -336,11 +350,11 @@ Kayıpsız DNA sıkıştırıcı. Tek C dosyası, bağımlılık yok, kayan nokt
   başka bir makinede açılır.
 - Altı seviye: `-0` (desen aramadan 2 bit, disk hızında) ile `-5` (en iyi oran) arası. Varsayılan `-2` bütün insan
   genomunu yaklaşık 7 dakikada ve 1,5 GiB bellekle 1,458 bit/baza indirir, `-3` yaklaşık 14 dakikada 1,413 bit/baza; `-5`
-  1,367 bit/baza, 11,3 GiB bellekle: JARVIS3'ün aynı makinedeki dosyasından %1,22 küçük, 413 yerine 337 dakikada (0.19'dan
-  önce ölçüldü; aşağıdaki nota bakın).
+  1,367 bit/baza, 11,3 GiB bellekle: JARVIS3'ün aynı makinedeki dosyasından %1,22 küçük, 413 yerine 337 dakikada (0.18 ile
+  ölçüldü; o günden beri daha hızlı, aşağıdaki nota bakın).
 - Protein kodlayan diziyi tanır (kodon modeli): okuma çerçevesini ve zinciri izler. Bakteri genomlarında dosya %2,4–3,3
   küçülür; insan DNA'sında etkisizdir.
-- Sürüm: **0.19**.
+- Sürüm: **0.20**.
 
 ## Kendi makinemizde ölçümler
 
@@ -349,13 +363,23 @@ Bütün ölçümler tek makinede: HP Victus dizüstü bilgisayar, AMD Ryzen 7 88
 çalışır. Her satır: sıkıştır, aç, özgün diziyle bayt bayt karşılaştır; hepsi aynı çıktı. Kit `kit_levels/`, ham satırlar
 `results/level_table_v018.csv`.
 
-**0.19 (Aralık 2026): `-4` ve `-5` 1,5–2,3 kat hızlı ve daha az bellek kullanıyor; dosyalar aynı.** Aşağıdaki tablolarda ve
-karşılaştırmalarda bu iki seviyenin süresi ve belleği 0.19'dan önce ölçüldü, henüz yeniden ölçülmedi. Aynı dizüstünde 0.19 ile
-şimdiye kadar ölçülenler, sıkıştırma / açma / tepe bellek olarak (parantez içinde aynı koşudaki 0.18): E. coli, `-4` 5,6 s / 5,6 s
-/ 604 MB (10,3 s / 8,6 s / 605 MB); 21. kromozom, `-4` 56 s / 57 s / 612 MB (115 s / 108 s / 621 MB) ve `-5` 67 s / 68 s / 740 MB
-(152 s / 156 s / 749 MB); bütün genom, `-4` 100 dk / 103 dk / 2,8 GiB, açılıp özgün diziyle karşılaştırıldı (0.18, aşağıdaki
-tabloda: 175 dk / 174 dk / 3,5 GiB). Bu 0.19 ölçümleri makinede başka programlar açıkken yapıldı. Bütün genomun `-5` koşusu 0.19
-ile henüz yinelenmedi. `-0`–`-3` değişmedi.
+**Aşağıdaki tablolar ve karşılaştırmalar 0.18 ile ölçüldü, henüz yeniden ölçülmedi.** O günden beri:
+
+- **0.19:** `-4` ve `-5` 1,5–2,3 kat hızlı ve daha az bellek kullanıyor; dosyalar aynı. Aynı dizüstünde ölçülenler, sıkıştırma /
+  açma / tepe bellek olarak (parantez içinde aynı koşudaki 0.18): E. coli, `-4` 5,6 s / 5,6 s / 604 MB (10,3 s / 8,6 s / 605 MB);
+  21. kromozom, `-4` 56 s / 57 s / 612 MB (115 s / 108 s / 621 MB) ve `-5` 67 s / 68 s / 740 MB (152 s / 156 s / 749 MB); bütün
+  genom, `-4` 100 dk / 103 dk / 2,8 GiB (0.18: 175 dk / 174 dk / 3,5 GiB). Bu ölçümler makinede başka programlar açıkken yapıldı.
+- **0.20, hız ve bellek (dosyalar aynı):** `-4` ve `-5` bir kez daha hızlandı. Bu dizüstünde, 0.19 ile 0.20'nin kodu tek koşuda
+  blok blok dönüşümlü çalıştırılarak, başka programlar açıkken ölçüldü: 21. kromozomda `-4` sıkıştırırken ve açarken %14, `-5`
+  sıkıştırırken %12 daha kısa sürüyor; E. coli'de `-4` sıkıştırırken %16; genomun ilk 20 M bazında, bütün genomun tablo
+  boylarıyla, sıkıştırırken ve açarken `-4` %9, `-5` %8. `-2` ve `-3` artık dizinin ikinci bir kopyasını tutmuyor: bütün genomda
+  tepe bellekleri 1,5'ten 0,8 GiB'a ve 1,7'den 1,0 GiB'a iniyor (2 çekirdekli bir sanal makinede ölçüldü).
+- **0.20, uzun dizide `-4`:** 2^28 (268 M) bazdan uzun dizide `-4` artık 32 işaretçi ve 8 dizin yuvası yerine 64 işaretçi ve 16
+  yuva kullanıyor. Bütün insan genomu 541.699.580 bayttan **538.445.646 bayta** iniyor (1,3818 bit/baz, %0,60 küçük; aşağıdaki
+  karşılaştırmada JARVIS3'ün dosyasından %0,13 küçük), 2,9 GiB bellekle; sanal makinede açılıp özgün diziyle karşılaştırıldı. Bu
+  dizüstündeki süresi henüz ölçülmedi. Daha kısa dizide `-4` eskisiyle aynı dosyaları yazıyor.
+- Bütün genomun `-5` koşusu 0.18'den beri yinelenmedi; 0.19 ve 0.20'nin kodu denenen her veride aynı `-5` dosyasını yazıyor (en
+  büyüğü: bütün genomun tablo boylarıyla genomun ilk 40 M bazı).
 
 **Bütün insan genomu** (T2T-CHM13 v2.0, 3.117.292.120 baz):
 
@@ -368,8 +392,9 @@ ile henüz yinelenmedi. `-0`–`-3` değişmedi.
 | `-4` | 541.699.580 | 1,3902 | 175,4 dk | 173,5 dk | 3,5 GiB |
 | **`-5`** | **532.563.940** | **1,3667** | **336,6 dk** | **336,0 dk** | **11,3 GiB** |
 
-Bütün satırlar makinede başka iş yokken ölçüldü. `-4` ve `-5` satırları 0.19'dan önce ölçüldü (`-5`, 0.18'den hemen önceki
-derlemeyle; 0.18 o seviyenin kodunu değiştirmedi). 0.19 bu iki seviyede daha hızlı ve daha az bellek kullanıyor (yukarıdaki not).
+Bütün satırlar 0.18 ile (`-5`, ondan hemen önceki derlemeyle; 0.18 o seviyenin kodunu değiştirmedi), makinede başka iş yokken
+ölçüldü. O günden beri `-4` ve `-5` hızlandı, `-2`–`-5` daha az bellek kullanıyor ve bütün genomun `-4` dosyası küçüldü
+(yukarıdaki not).
 
 **Seviye başına oran, başka verilerde** (bit/baz; dosya boyu makineden bağımsızdır):
 
@@ -429,6 +454,8 @@ işlemeyle aynı dizüstünde koşturuldu ve yayımlanan sonucunu tekrar üretti
   (538.155.679 bayt) %1,04 küçük.
 - **Hızlı uç:** `-2`'nin dosyası JARVIS3'ünkünden %5,4 büyük; buna karşılık ~60'ta bir sürede ve dokuzda bir bellekle. `-3`'ün
   dosyası %2,1 büyük; ~29'da bir sürede ve sekizde bir bellekle.
+- **0.20'den beri** `-4`'ün dosyası 2,9 GiB bellekle 538.445.646 bayt: JARVIS3'ünkünden %0,13 küçük. Bu makinedeki süresi henüz
+  ölçülmedi; tabloda 0.18 satırı duruyor.
 - JARVIS3 ayrı bir günde, makinede tarayıcı açıkken ölçüldü; süreleri yaklaşık (`results/t2t_kit_result.txt`). Bayt sayıları
   makineden bağımsızdır.
 
@@ -525,9 +552,9 @@ visionc d cikti.vc geri                   aç (özet tutmazsa hata verir ve dosy
 | `-q` | Sessiz: yalnız tek satır sonuç (`SONUC ...`). |
 | `-H` / `-K` / `-T` | Bağlam tabloları / k=20 dizini / eşleşme tablosu bit sayısı (varsayılan: dizi boyuna göre, en çok 22). |
 
-Sınırlar: girdi en fazla ~4,29 GB. Dizinin tamamı bellekte 2 bit/baz tutulur: baz başına ~0,25 bayt (`-0`, `-1`), `-2` ile
-`-3`'te ~0,5 bayt + tablolar, ana modelde 0.19'dan beri ~0,25 bayt + tablolar (bütün insan genomu: `-0` 0,7 GiB, `-2` 1,5 GiB,
-`-3` 1,7 GiB, `-4` 2,8 GiB, `-5` 0.19'dan önce 11,3 GiB).
+Sınırlar: girdi en fazla ~4,29 GB. Dizinin tamamı bellekte 2 bit/baz tutulur: baz başına ~0,25 bayt, üstüne seviyenin tabloları
+(bütün insan genomu: `-0` 0,7 GiB, `-1` 0,8 GiB, `-2` 0,8 GiB, `-3` 1,0 GiB, `-4` 2,9 GiB; `-5` 0.18 ile 11,3 GiB, o günden beri
+yeniden ölçülmedi).
 
 ## Nasıl çalışır
 
@@ -592,8 +619,9 @@ yüzden sonuç her yerde aynıdır. Dosya biçiminin ve modelin tam tanımı: `s
 
 - **Taşınabilirlik matrisi** (`src/test/portability.sh`): 13 derleme/mimari varyantı × 192 dosya; sıkıştırılmış dosyalar
   bayt bayt aynı ve hepsi doğru açılıyor. Ayrıca 2^20 bazdan uzun verilerde varsayılan yol (doğrulamalı aday ve desen seçimi)
-  derleyici ve mimari varyantları arasında aynı dosyayı veriyor. Varyantlardan biri 0.19'un AVX2 yolunu temizleyicilerle
-  koşar; bu yol düz C yoluyla ve 0.18 ile aynı dosyaları yazıyor. Son sonuç: `results/portability_v019.txt`.
+  derleyici ve mimari varyantları arasında aynı dosyayı veriyor. Varyantlardan biri AVX2 yolunu temizleyicilerle koşar; bu
+  yol düz C yoluyla aynı dosyaları yazıyor. 0.20'nin dosyaları 0.18'inkilerle aynı; tek fark 2^28 bazdan uzun dizide `-4`.
+  Son sonuç: `results/portability_v020.txt`.
 - **Seviye tablosu** (`kit_levels/`): 32 veri × 6 seviye; her ölçüm açılıp özgün diziyle karşılaştırıldı.
 - **Bozuk ve rastgele girdi testi** (`src/test/fuzz.py`): UBSan + ASan derlemesiyle rastgele FASTA/ikili dosyalar, rastgele
   seçenekler ve bozulmuş .vc dosyaları; hata 0.
