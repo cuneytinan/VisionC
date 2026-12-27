@@ -17,7 +17,7 @@ A lossless DNA compressor. One C file, no dependencies, no floating point.
   instead of 413 (measured with 0.18; faster since then, see the note below).
 - Recognizes protein-coding sequence (codon model): it tracks the reading frame and the strand. Bacterial genomes shrink by
   2.4–3.3%; no effect on human DNA.
-- Version: **0.20**.
+- Version: **0.21**.
 
 ## Measurements on our machine
 
@@ -39,12 +39,16 @@ Every row: compress, decompress, compare byte for byte with the original; all id
   genome with the whole-genome table sizes `-4` takes 9% less and `-5` 8% less, compressing and decompressing. `-2` and `-3` no
   longer keep a second copy of the sequence: on the whole genome their peak memory falls from 1.5 to 0.8 GiB and from 1.7 to 1.0
   GiB (measured on a 2-core virtual machine).
+- **0.21, speed on long sequences (same files):** from 2^25 (33.6 M) bases on, `-4` and `-5` prefetch their context tables in a
+  different order. Measured on this laptop in the same way: on the first 20 M bases of the genome with the whole-genome table
+  sizes `-4` takes another 6% less time than 0.20 to compress and 5% less to decompress, `-5` 5% less to compress; on chromosome
+  21 `-4` takes 2% less to compress.
 - **0.20, `-4` on long sequences:** above 2^28 (268 M) bases `-4` now uses 64 pointers and 16 index slots instead of 32 and 8. The
   whole human genome goes from 541,699,580 to **538,445,646 bytes** (1.3818 bits/base, 0.60% smaller; 0.13% smaller than JARVIS3's
   file in the comparison below) with 2.9 GiB of memory; decompressed and compared with the original on the virtual machine. Its
   time on this laptop has not been measured yet. On shorter sequences `-4` writes the same files as before.
-- The whole-genome `-5` run has not been repeated since 0.18; the code of 0.19 and 0.20 writes the same `-5` files on every
-  dataset tried (up to the first 40 M bases of the genome with the whole-genome table sizes).
+- The whole-genome `-5` run has not been repeated since 0.18; the code of 0.19, 0.20 and 0.21 writes the same `-5` files on
+  every dataset tried (up to the first 40 M bases of the genome with the whole-genome table sizes).
 
 **Whole human genome** (T2T-CHM13 v2.0, 3,117,292,120 bases):
 
@@ -293,8 +297,8 @@ and `src/visionc.c`.
 - **Portability matrix** (`src/test/portability.sh`): 13 compiler/architecture variants × 192 files; the compressed files
   are byte-identical and all decompress correctly. In addition, on data longer than 2^20 bases the default path (verified
   candidates and pattern choice) gives the same file across compiler and architecture variants. One variant runs the AVX2
-  path under the sanitizers; that path writes the same files as the plain C path. The files of 0.20 are those of 0.18, except
-  `-4` on sequences longer than 2^28 bases. Latest result: `results/portability_v020.txt`.
+  path under the sanitizers; that path writes the same files as the plain C path. The files of 0.21 are those of 0.18, except
+  `-4` on sequences longer than 2^28 bases. Latest result: `results/portability_v021.txt`.
 - **Level table** (`kit_levels/`): 32 datasets × 6 levels; every measurement was decompressed and compared with the original.
 - **Corrupt and random input test** (`src/test/fuzz.py`): with a UBSan + ASan build, random FASTA/binary files, random
   options and corrupted .vc files; 0 errors.
@@ -354,7 +358,7 @@ Kayıpsız DNA sıkıştırıcı. Tek C dosyası, bağımlılık yok, kayan nokt
   ölçüldü; o günden beri daha hızlı, aşağıdaki nota bakın).
 - Protein kodlayan diziyi tanır (kodon modeli): okuma çerçevesini ve zinciri izler. Bakteri genomlarında dosya %2,4–3,3
   küçülür; insan DNA'sında etkisizdir.
-- Sürüm: **0.20**.
+- Sürüm: **0.21**.
 
 ## Kendi makinemizde ölçümler
 
@@ -374,12 +378,15 @@ Bütün ölçümler tek makinede: HP Victus dizüstü bilgisayar, AMD Ryzen 7 88
   sıkıştırırken %12 daha kısa sürüyor; E. coli'de `-4` sıkıştırırken %16; genomun ilk 20 M bazında, bütün genomun tablo
   boylarıyla, sıkıştırırken ve açarken `-4` %9, `-5` %8. `-2` ve `-3` artık dizinin ikinci bir kopyasını tutmuyor: bütün genomda
   tepe bellekleri 1,5'ten 0,8 GiB'a ve 1,7'den 1,0 GiB'a iniyor (2 çekirdekli bir sanal makinede ölçüldü).
+- **0.21, uzun dizide hız (dosyalar aynı):** 2^25 (33,6 M) bazdan başlayarak `-4` ve `-5` bağlam tablolarını önceden isterken
+  başka bir sıra kullanıyor. Bu dizüstünde aynı yolla ölçüldü: genomun ilk 20 M bazında, bütün genomun tablo boylarıyla `-4`,
+  0.20'ye göre sıkıştırırken %6, açarken %5, `-5` sıkıştırırken %5 daha kısa sürüyor; 21. kromozomda `-4` sıkıştırırken %2.
 - **0.20, uzun dizide `-4`:** 2^28 (268 M) bazdan uzun dizide `-4` artık 32 işaretçi ve 8 dizin yuvası yerine 64 işaretçi ve 16
   yuva kullanıyor. Bütün insan genomu 541.699.580 bayttan **538.445.646 bayta** iniyor (1,3818 bit/baz, %0,60 küçük; aşağıdaki
   karşılaştırmada JARVIS3'ün dosyasından %0,13 küçük), 2,9 GiB bellekle; sanal makinede açılıp özgün diziyle karşılaştırıldı. Bu
   dizüstündeki süresi henüz ölçülmedi. Daha kısa dizide `-4` eskisiyle aynı dosyaları yazıyor.
-- Bütün genomun `-5` koşusu 0.18'den beri yinelenmedi; 0.19 ve 0.20'nin kodu denenen her veride aynı `-5` dosyasını yazıyor (en
-  büyüğü: bütün genomun tablo boylarıyla genomun ilk 40 M bazı).
+- Bütün genomun `-5` koşusu 0.18'den beri yinelenmedi; 0.19, 0.20 ve 0.21'in kodu denenen her veride aynı `-5` dosyasını yazıyor
+  (en büyüğü: bütün genomun tablo boylarıyla genomun ilk 40 M bazı).
 
 **Bütün insan genomu** (T2T-CHM13 v2.0, 3.117.292.120 baz):
 
@@ -620,8 +627,8 @@ yüzden sonuç her yerde aynıdır. Dosya biçiminin ve modelin tam tanımı: `s
 - **Taşınabilirlik matrisi** (`src/test/portability.sh`): 13 derleme/mimari varyantı × 192 dosya; sıkıştırılmış dosyalar
   bayt bayt aynı ve hepsi doğru açılıyor. Ayrıca 2^20 bazdan uzun verilerde varsayılan yol (doğrulamalı aday ve desen seçimi)
   derleyici ve mimari varyantları arasında aynı dosyayı veriyor. Varyantlardan biri AVX2 yolunu temizleyicilerle koşar; bu
-  yol düz C yoluyla aynı dosyaları yazıyor. 0.20'nin dosyaları 0.18'inkilerle aynı; tek fark 2^28 bazdan uzun dizide `-4`.
-  Son sonuç: `results/portability_v020.txt`.
+  yol düz C yoluyla aynı dosyaları yazıyor. 0.21'in dosyaları 0.18'inkilerle aynı; tek fark 2^28 bazdan uzun dizide `-4`.
+  Son sonuç: `results/portability_v021.txt`.
 - **Seviye tablosu** (`kit_levels/`): 32 veri × 6 seviye; her ölçüm açılıp özgün diziyle karşılaştırıldı.
 - **Bozuk ve rastgele girdi testi** (`src/test/fuzz.py`): UBSan + ASan derlemesiyle rastgele FASTA/ikili dosyalar, rastgele
   seçenekler ve bozulmuş .vc dosyaları; hata 0.

@@ -20,8 +20,8 @@ All numbers are little-endian. `vu` = unsigned LEB128 (7 bits per byte, low bits
 7 = main model + verified candidates (since 0.17, in the levels of the main model when n ≥ 2^20 bases; shorter sequences are
 written in format 6 and the file is identical to 0.16's). 0, 1, 2 and 5 were used in development versions; the decoder rejects
 them and they will not be reused. The 0.18 decoder opens every file of 0.16 and 0.17; 0.16 does not know format 7 or ids 3 and 4
-of format 4, and 0.17 does not know ids 5 and 6 of format 4 (from 0.18, level 3). 0.19 and 0.20 use the same format and differ from
-0.18 in speed and memory; the only files that changed are those of `-4` on sequences longer than 2^28 bases (0.20 chooses other
+of format 4, and 0.17 does not know ids 5 and 6 of format 4 (from 0.18, level 3). 0.19, 0.20 and 0.21 use the same format and differ
+from 0.18 in speed and memory; the only files that changed are those of `-4` on sequences longer than 2^28 bases (since 0.20: other
 settings there; they are in the header, so 0.17 and later open these files).
 
 **mode 2:** followed by the `size` bytes of the original file.
@@ -302,9 +302,9 @@ Bütün sayılar küçük-endian. `vu` = işaretsiz LEB128 (7 bit/bayt, düşük
 model (seviye 4 ve 5; 0.17'nin kaldırılan 3'ü de), metin kipi (kip 1), sakla kipi (kip 2) ve baz içermeyen dosya; 7 = ana model + doğrulamalı aday (0.17'den
 beri ana modelin seviyelerinde, n ≥ 2^20 bazda; daha kısa dizide biçim 6 yazılır ve dosya 0.16'nınkiyle aynıdır). 0, 1, 2 ve 5 geliştirme
 sürümlerinde kullanıldı; açıcı bunları reddeder ve ileride yeniden kullanılmazlar. 0.18'in açıcısı 0.16 ve 0.17'nin bütün dosyalarını
-açar; 0.16 biçim 7'yi ve biçim 4'ün kimlik 3 ve 4'ünü, 0.17 biçim 4'ün kimlik 5 ve 6'sını (0.18'den, seviye 3) tanımaz. 0.19 ve 0.20
-aynı biçimi kullanır, 0.18'den hız ve bellekte ayrılır; değişen tek dosyalar 2^28 bazdan uzun dizide `-4`'ünkilerdir (0.20 orada başka
-ayar seçer; ayar başlıktadır, 0.17 ve sonrası bu dosyaları açar).
+açar; 0.16 biçim 7'yi ve biçim 4'ün kimlik 3 ve 4'ünü, 0.17 biçim 4'ün kimlik 5 ve 6'sını (0.18'den, seviye 3) tanımaz. 0.19, 0.20 ve
+0.21 aynı biçimi kullanır, 0.18'den hız ve bellekte ayrılır; değişen tek dosyalar 2^28 bazdan uzun dizide `-4`'ünkilerdir (0.20'den beri
+orada başka ayar seçilir; ayar başlıktadır, 0.17 ve sonrası bu dosyaları açar).
 
 **kip 2:** ardından özgün dosyanın `boy` baytı.
 **kip 1:** ardından bütün dosya, metin modeliyle (§4) tek akış olarak, dosya sonuna kadar.

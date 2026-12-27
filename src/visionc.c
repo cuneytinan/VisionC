@@ -20,6 +20,7 @@
  * bellek dizi boyunun dörtte biri kadar azaldı, dosyalar değişmedi.
  * Hız (0.20): ana modelde olasılık düzeltme tablolarının satırları önceden istenir, bağlam kovalarının istekleri küme
  * güncellemelerinin arasına yayılır, aday doğrulamasında ucuz sınama öne alınır. Yalnız sıra ve ipucu değişikliği: dosyalar aynı.
+ * Hız (0.21): kova isteklerini yayma yalnız 2^25 bazdan kısa dizide (uzun dizide yavaşlatıyordu); dosyalar aynı.
  * Seviye 4 (0.20): 2^28 bazdan uzun dizide 64 işaretçi + 16 yuva (bütün insan genomunda -%0,60); kısa dizide dosyalar değişmedi.
  *
  * Derleme : gcc -O2 -march=native -o visionc visionc.c      (clang, -O0..-O3, -ffast-math: aynı dosya)
@@ -48,7 +49,7 @@
 #include <sys/mman.h>
 #endif
 
-#define SURUM "0.20"
+#define SURUM "0.21"
 
 /* Tekrar kümelerinin iç döngüleri AVX2 varsa 8'li (dağılımda 4'lü) şeritlerle koşar; her şerit skaler formülün aynısını aynı
  * genişlikte tamsayılarla hesaplar, sonuç bit bit aynıdır. AVX2 yoksa (ya da -DVC_SKALER ile) skaler yol derlenir. AVX2 yolu yalnız
@@ -1082,6 +1083,12 @@ static void ilerleme(uint64_t i, uint64_t n, const char *ne) {
             ne, 100.0 * i / n, i / 1e6, n / 1e6, hiz / 1e6, t / 60, (n - i) / hiz / 60, ek, isatty(2) ? "   \r" : "\n");
 }
 
+/* Bağlam kovalarının önceden istenmesi: bundan kısa dizide istekler küme güncellemelerinin arasına yayılır, uzun dizide hepsi karma
+ * döngüsünde verilir. Ölçülen (Ryzen 7 8845HS, seviye 4, yaymanın kapatılması): 4,6 M baz +%6, 40 M baz -%2, bütün genomun tablo
+ * boylarıyla -%6 süre. Yalnız ipucu sırası: dosyalar aynı. (-DYAY_N=0 ya da büyük bir değer: tek yolu sınamak için.) */
+#ifndef YAY_N
+#define YAY_N ((uint64_t)1 << 25)
+#endif
 static void run(int mode, uint64_t *seq, uint64_t n, int ir, int rm) {
     W2 = seq;                                      /* paketli kopya dizinin kendisi: düzen aynı (2 bit/baz, baz i kelime i/32'de), okunan her
                                                       pencere o ana kadar kodlanmış bazlarda kalır (açarken dizi baz baz dolar) */
@@ -1101,6 +1108,7 @@ static void run(int mode, uint64_t *seq, uint64_t n, int ir, int rm) {
     for (int a = 0; a < 2; a++) for (int c = 0; c < 5 * 8 * 16; c++) XM[a][c][0] = XM[a][c][1] = XM[a][c][2] = 32768;
     uint16_t *xp1 = XM[0][0], *xp2 = XM[1][0];
     uint64_t kh[NM], irh[NM];
+    const int yay = n < (uint64_t)YAY_N;                 /* kova istekleri yayılsın mı */
     for (int m = 0; m < NM; m++) kh[m] = kova_karma(m, 0);
     uint64_t adim = n / 1000 + 1, sonraki = adim;     /* binde bir: büyük dizide izleyici dakikada birkaç satır görür */
     KF.n = KR.n = 0; KF.mc = KR.mc = INT32_MIN;
@@ -1300,13 +1308,13 @@ static void run(int mode, uint64_t *seq, uint64_t n, int ir, int rm) {
         if (oz_gc) gcw += asr32(((sym == 1 || sym == 2) ? 65535 : 0) - gcw, GCR);
         /* önceden getir: sonraki bazın kovaları, ters-tümleyen kovaları, k-mer dizinleri, eşleşme tablosu.
          * Veri, aşağıdaki küme işi sürerken gelir. Ters-tümleyen güncellemesi kümelerden sonraya alındı
-         * (kümeler kovalara dokunmaz: sonuç aynı). İstekler tek seferde değil, aşağıdaki işlerin arasına yayılarak verilir
-         * (0.20; hepsi birden istenince işlemci boş yer bekliyordu): burada yalnız dizin satırları ve eşleşme tablosu,
-         * ters-tümleyen kovalar iki küme güncellemesinin arasında, sonraki bazın kovaları ikisinden sonra. */
+         * (kümeler kovalara dokunmaz: sonuç aynı). Kısa dizide (yay; YAY_N) kova istekleri tek seferde değil, aşağıdaki
+         * işlerin arasına yayılarak verilir: ters-tümleyen kovalar iki küme güncellemesinin arasında, sonraki bazın kovaları
+         * ikisinden sonra. */
         for (int m = 0; m < NM; m++) {
             int k = ORD[m];
-            kh[m] = kova_karma(m, h & (((uint64_t)1 << (2 * k)) - 1));
-            if (ir && i >= (uint64_t)k) irh[m] = kova_karma(m, rc >> (64 - 2 * k));
+            kh[m] = kova_karma(m, h & (((uint64_t)1 << (2 * k)) - 1)); if (!yay) ONAL(kova_adres(m, kh[m]));
+            if (ir && i >= (uint64_t)k) { irh[m] = kova_karma(m, rc >> (64 - 2 * k)); if (!yay) ONAL(kova_adres(m, irh[m])); }
         }
         uint32_t *a11f = NULL, *a11r = NULL, *a20f = NULL, *a20r = NULL;   /* bu bazın tohum dizini satırları (ileri ve ters-tümleyen anahtar) */
         if (rm) {
@@ -1329,9 +1337,9 @@ static void run(int mode, uint64_t *seq, uint64_t n, int ir, int rm) {
          * dizinlere dokunmaz, sonuç aynı. Burada yalnız adayların dizideki yerleri önceden istenir. */
         const uint32_t son8 = rm && i >= 7 ? pak8((int64_t)i - 7) : 0, tson8 = (uint32_t)(~h & 0xFFFF);
         if (rm) set_upd(&KF, 1, seq, sym, (int64_t)i, son8, tson8);
-        if (ir) for (int m = 0; m < NM; m++) if (i >= (uint64_t)ORD[m]) ONAL(kova_adres(m, irh[m]));
+        if (yay && ir) for (int m = 0; m < NM; m++) if (i >= (uint64_t)ORD[m]) ONAL(kova_adres(m, irh[m]));
         if (rm) set_upd(&KR, 0, seq, sym, (int64_t)i, son8, tson8);
-        for (int m = 0; m < NM; m++) ONAL(kova_adres(m, kh[m]));
+        if (yay) for (int m = 0; m < NM; m++) ONAL(kova_adres(m, kh[m]));
         if (rm) {
             ZBAS();
             if (onal_dizi) {
