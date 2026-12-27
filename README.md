@@ -76,6 +76,23 @@ became smaller (note above).
 | `-4` | 1.9323 | 1.8057 | 1.5026 | 1.6034 | 1.5699 |
 | `-5` | 1.9125 | 1.8048 | 1.5004 | 1.5999 | 1.5682 |
 
+**The two ends: almost no repeats and almost only repeats** (bytes, bits/base):
+
+| Level | Bundibugyo ebolavirus (18,940 bases) | Human Y chromosome (62,460,029 bases) |
+|---|---|---|
+| `-0` | 4,768 · 2.0139 | 15,615,044 · 2.0000 |
+| `-1` | 4,674 · 1.9742 | 6,894,933 · 0.8831 |
+| `-2` | 4,672 · 1.9734 | 3,892,254 · 0.4985 |
+| `-3` | 4,675 · 1.9747 | 3,725,341 · 0.4771 |
+| `-4` | 4,734 · 1.9996 | 3,623,583 · 0.4641 |
+| `-5` | 4,660 · 1.9683 | 3,625,978 · 0.4644 |
+
+The virus stays near 2 bits at every level; the 33-byte file header is what lifts `-0` above 2. The Y is the complete one of
+T2T-CHM13 v2.0, compressed on its own. Its last 30 M bases are almost all satellite DNA and take 0.06 bits/base alone (`-5`);
+its first 27 M bases take 0.99. Following repeats is what pays here: `-2` is already below 0.5, and `-4` is 2,395 bytes smaller
+than `-5`. The Y was measured with 0.21 on a 2-core virtual machine, the virus with the rows above; every file was decompressed
+and compared with the original.
+
 Time and memory on chromosome 21 (compression / decompression / peak memory): `-0` 0.1 s / 0.1 s / 11 MB · `-1` 2.0 s /
 2.2 s / 42 MB · `-2` 4.7 s / 5.0 s / 116 MB · `-3` 8.5 s / 8.7 s / 310 MB · `-4` 105 s / 122 s / 621 MB · `-5` 175 s /
 168 s / 749 MB. Decompression takes about as long as compression.
@@ -413,6 +430,22 @@ Bütün satırlar 0.18 ile (`-5`, ondan hemen önceki derlemeyle; 0.18 o seviyen
 | `-3` | 1,9037 | 1,8169 | 1,5258 | 1,6246 | 1,5878 |
 | `-4` | 1,9323 | 1,8057 | 1,5026 | 1,6034 | 1,5699 |
 | `-5` | 1,9125 | 1,8048 | 1,5004 | 1,5999 | 1,5682 |
+
+**İki uç: neredeyse hiç tekrar yok ve neredeyse hep tekrar** (bayt, bit/baz):
+
+| Seviye | Bundibugyo ebolavirüsü (18.940 baz) | İnsan Y kromozomu (62.460.029 baz) |
+|---|---|---|
+| `-0` | 4.768 · 2,0139 | 15.615.044 · 2,0000 |
+| `-1` | 4.674 · 1,9742 | 6.894.933 · 0,8831 |
+| `-2` | 4.672 · 1,9734 | 3.892.254 · 0,4985 |
+| `-3` | 4.675 · 1,9747 | 3.725.341 · 0,4771 |
+| `-4` | 4.734 · 1,9996 | 3.623.583 · 0,4641 |
+| `-5` | 4.660 · 1,9683 | 3.625.978 · 0,4644 |
+
+Virüs her seviyede 2 bitin yakınında kalıyor; `-0`'ı 2'nin üstüne çıkaran, 33 baytlık dosya başlığı. Y, T2T-CHM13 v2.0'ın eksiksiz Y
+kromozomu, tek başına sıkıştırıldı. Son 30 M bazının neredeyse tamamı uydu DNA; bu bölüm tek başına 0,06 bit/baz tutuyor (`-5`), ilk
+27 M bazı 0,99. Burada kazandıran, tekrarları izlemek: `-2` şimdiden 0,5'in altında, `-4` de `-5`'ten 2.395 bayt küçük. Y, 0.21 ile 2
+çekirdekli bir sanal makinede ölçüldü, virüs yukarıdaki satırlarla birlikte; her dosya açılıp özgün diziyle karşılaştırıldı.
 
 Kromozom 21'de süre ve bellek (sıkıştırma / açma / tepe bellek): `-0` 0,1 s / 0,1 s / 11 MB · `-1` 2,0 s / 2,2 s / 42 MB ·
 `-2` 4,7 s / 5,0 s / 116 MB · `-3` 8,5 s / 8,7 s / 310 MB · `-4` 105 s / 122 s / 621 MB · `-5` 175 s / 168 s / 749 MB.
