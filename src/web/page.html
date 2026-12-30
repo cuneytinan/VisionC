@@ -186,7 +186,7 @@ tr: {
   f2h: 'Ne zaman programı kullanmalı', f2: 'Burada iki ila beş kat yavaş çalışır, bir sekme de en çok 4 GB bellek kullanabilir. Bütün genomlar için C sürümünü derle: tek dosya.',
   f3h: 'Bağlantısız da çalışır', f3: 'Sayfa tek bir dosya. Kaydedersen internetsiz de çalışır. VisionC 1.0, MIT lisansı.',
   s: 'sn', min: 'dk', h: 'sa', loc: 'tr-TR' } };
-let dil = location.hash === '#tr' || (location.hash !== '#en' && /^tr/i.test(navigator.language)) ? 'tr' : 'en', T = DIL[dil];
+let dil = location.hash === '#tr' ? 'tr' : 'en', T = DIL[dil];
 const $ = id => document.getElementById(id), say = (x, k = 0) => x.toLocaleString(T.loc, { minimumFractionDigits: k, maximumFractionDigits: k });
 const boy = b => b < 1000 ? `${say(b)} B` : b < 1e6 ? `${say(b / 1e3, b < 1e4 ? 1 : 0)} KB` : b < 1e9 ? `${say(b / 1e6, b < 1e8 ? 1 : 0)} MB` : `${say(b / 1e9, 2)} GB`;
 const sure = s => s < 10 ? `${say(s, 1)} ${T.s}` : s < 100 ? `${say(s)} ${T.s}` : s < 5400 ? `${say(s / 60)} ${T.min}` : `${say(s / 3600, 1)} ${T.h}`;
