@@ -12,7 +12,7 @@ for %%d in (Ubuntu Ubuntu-24.04 Ubuntu-22.04 Ubuntu-20.04) do (
 if not defined D goto wslyok
 echo Dagitim: %D%
 echo Bu pencereyi KAPATMAYIN, bilgisayar uykuya gecmesin (sarjda, uyku kapali).
-echo Sure: yaklasik 23 saat. Ilerleme: %~dp0results\PROGRESS.txt
+echo Sure: yaklasik 11 saat (0.21, Ryzen 7 8845HS). Ilerleme: %~dp0results\PROGRESS.txt
 echo Sonuc: %~dp0results\LEVEL_TABLE.txt
 wsl -d %D% --cd "%~dp0." bash level_table.sh
 echo.

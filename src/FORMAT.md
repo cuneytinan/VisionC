@@ -161,7 +161,7 @@ sequences longer than 268 M bases there is an automatic budget: ~0.75 bytes per 
 bytes per base (H=26 K=28 T=27 on the whole human genome). The seed index fields (RK, R1B, S11) are the encoder's choice: the levels
 use RK 12 and R1B ≤ 22; since 0.17, `-5` without `-M` picks R1B 24 on sequences longer than 2^31 bases (the 12-base seed goes to a
 direct index of 2^24 buckets) and raises the budget by the growth of the index: on the whole human genome H=26 K=28 T=27 R1B=24,
-actual memory ~11.3 GiB. A `-M` budget does not enlarge the index (RK 13 and R1B 26 did not gain on the whole genome; they can be
+actual memory ~10.5 GiB. A `-M` budget does not enlarge the index (RK 13 and R1B 26 did not gain on the whole genome; they can be
 set by hand with `DNACM_RK` and `DNACM_R1B`). If 2·RK ≤ R1B, the index is directly addressed.
 Default model settings: `cift:ATCG`, ir 1, all flags 1, K2 20, K2S 1, MX 3, NLIM 255, NH 32, RK 12, S11 16,
 PA4 6, PB4 2, RMAX 64, RG 58982, RBETA 58982, RLIM 589824, IND_T 65536, LWINIT −435412, LR 67109, LR2 33554, NLR 201327.
@@ -432,7 +432,7 @@ Tablo boyları (H, K, T) da kodlayıcının seçimidir: `-M` verilmezse dizi boy
 bazdan büyük dizide bütçe kendiliğinden: tablolar için baz başına ~0,75 bayt; `-5`'te bütçe baz başına 4,395 bayt
 (bütün insan genomunda H=26 K=28 T=27). Tohum dizininin alanları (RK, R1B, S11) kodlayıcının seçimidir: seviyeler RK 12,
 R1B ≤ 22 kullanır; 0.17'den beri `-5`, `-M` verilmezse 2^31 bazdan büyük dizide R1B 24 seçer (12 bazlık tohum doğrudan dizinde,
-2^24 kova) ve bütçeyi dizinin büyümesi kadar artırır: bütün insan genomunda H=26 K=28 T=27 R1B=24, gerçek bellek ~11,3 GiB.
+2^24 kova) ve bütçeyi dizinin büyümesi kadar artırır: bütün insan genomunda H=26 K=28 T=27 R1B=24, gerçek bellek ~10,5 GiB.
 `-M` bütçesi dizini büyütmez (RK 13 ve R1B 26 bütün genomda kazandırmadı; elle `DNACM_RK`, `DNACM_R1B` ile seçilebilir).
 2·RK ≤ R1B ise dizin doğrudan adreslidir.
 Varsayılan model ayarları: `cift:ATCG`, ir 1, bütün bayraklar 1, K2 20, K2S 1, MX 3, NLIM 255, NH 32, RK 12, S11 16,

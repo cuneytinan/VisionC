@@ -12,8 +12,8 @@ for %%d in (Ubuntu Ubuntu-24.04 Ubuntu-22.04 Ubuntu-20.04) do (
 if not defined D goto wslyok
 echo Dagitim: %D%
 echo Butun insan genomu (T2T), seviye 5 (en iyi oran), iki olcum:
-echo   1) -M 13700000000 (13,7 GB butce; dogrudan tohum dizini kapali): yaklasik 12 saat
-echo   2) -M'siz (0.17'den beri dogrudan tohum dizini acik, ~11,3 GiB; dosya 1'den kucuk): yaklasik 11 saat
+echo   1) -M 13700000000 (13,7 GB butce; dogrudan tohum dizini kapali): suresi 0.21 ile olculmedi
+echo   2) -M'siz (0.17'den beri dogrudan tohum dizini acik, ~10,5 GiB; dosya 1'den kucuk): yaklasik 4,2 saat
 echo Her olcum: sikistir + ac + ozgun diziyle karsilastir. WSL'de ~13 GB bellek kullanir.
 echo Bu pencereyi KAPATMAYIN, bilgisayar uykuya gecmesin (sarjda, uyku kapali).
 echo Ilerleme: %~dp0results\PROGRESS.txt   Sonuc: %~dp0results\LEVEL_TABLE.txt

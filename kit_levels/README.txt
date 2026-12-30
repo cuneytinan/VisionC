@@ -11,7 +11,7 @@ Veri (kendisi indirir, sha256 ile doğrular):
   - T2T-CHM13 v2.0 bütün genom: T2T kitinin hazırladığı ~/visionc_t2t/HS.seq varsa o kullanılır, yoksa indirilir.
 
 Başlatma: LEVEL_TABLE.bat'a çift tıklayın. Kesilirse yeniden başlatın: biten ölçümler atlanır.
-Süre: yaklaşık 23 saat (bütün genom ~18 saat: seviye 4 ~6 saat, seviye 5 ~11 saat ve ~11 GB bellek; 0.18 ölçümüne göre. 0.19'dan beri seviye 4 ve 5 belirgin biçimde daha kısa sürer; yeni toplam süre henüz ölçülmedi). Bilgisayar şarjda olsun, uyku kapalı olsun.
+Süre: 11 saat (0.21, Ryzen 7 8845HS, makinede başka iş yokken; bütün genom ~9 saat: seviye 4 ve seviye 5 ~4'er saat; seviye 5 ~10,5 GiB bellek). Bilgisayar şarjda olsun, uyku kapalı olsun.
 Ölçüm sırasında ağır iş yapmayın; açık tarayıcı sekmeleri sorun değil (süreler yaklaşık kabul edilir, bayt sayıları etkilenmez).
 
 Sonuç: results/LEVEL_TABLE.txt (okunur tablo), results/level_table.csv (bütün satırlar), results/machine.txt, results/data.txt,
@@ -23,8 +23,8 @@ VC_VERI="mito ecoli" (yalnız bu veriler), VC_TABLO_IS=çalışma klasörü (var
 Bütün genom, seviye 5 (GENOME_LEVEL5.bat)
 -----------------------------------------
 Bütün insan genomunu en iyi oran seviyesiyle (-5) iki kez ölçer: önce -M 13700000000 (13,7 GB bütçe), sonra -M'siz.
-0.17'den beri -M'siz ölçümde 2^31 bazdan uzun dizide doğrudan tohum dizini de açılır (~11,3 GiB); -M verilince açılmaz.
-Bu yüzden iki dosya farklıdır, -M'siz olan küçüktür (her ölçüm yaklaşık 11-12 saat).
+0.17'den beri -M'siz ölçümde 2^31 bazdan uzun dizide doğrudan tohum dizini de açılır (~10,5 GiB); -M verilince açılmaz.
+Bu yüzden iki dosya farklıdır, -M'siz olan küçüktür (-M'siz ölçüm 0.21 ile ~4,2 saat; -M'li ölçümün süresi 0.21 ile ölçülmedi).
 Her ölçüm sıkıştır + aç + özgün diziyle karşılaştır. WSL'de ~11-13 GB bellek kullanır (.wslconfig sınırı en az 16 GB).
 Not: -M'de G ve M ikili birimlerdir (13.7G = 13,7 x 2^30 bayt = 14,7 GB); 13,7 GB için bayt olarak yazın.
 Ölçüm işaretleri sürüme bağlıdır: kit yeni bir VisionC sürümüyle önceki ölçümleri atlamaz, sonuç tablosu yalnız

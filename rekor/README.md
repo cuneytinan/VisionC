@@ -47,8 +47,8 @@ veriyor (tablodaki satırı 539.129.963).
   süreye dahil değil).
 - **Açma:** 8 çekirdekli Ryzen 7 9800X3D, ortalama 18.117 baz/s, 47,8 saat; ~18 GB RAM.
 
-Karşılaştırma için VisionC `-5` tek başına aynı genomu tek çekirdekte 337 dakikada, 11,3 GiB bellekle sıkıştırıyor (VisionC 0.18 ile
-ölçüldü; 0.19'dan beri bu seviye daha hızlı).
+Karşılaştırma için VisionC `-5` tek başına aynı genomu bir dizüstünde (Ryzen 7 8845HS) tek çekirdekte 126 dakikada,
+10,5 GiB bellekle sıkıştırıyor (VisionC 0.21).
 
 ## Açmak ve doğrulamak (Linux, gcc + OpenMP)
 
