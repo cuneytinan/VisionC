@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>VisionC: compress DNA files in your browser</title>
+<meta name="description" content="Lossless DNA compression in the browser. FASTA files and plain sequences, nothing to install, nothing uploaded.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4'%3E%3Cpath fill='%230E4D64' d='M0 0h1v4H0zM2 3h1v1H2z'/%3E%3Cpath fill='%238CC7D1' d='M1 2h1v2H1z'/%3E%3Cpath fill='%23B3304B' d='M2 2h1v1H2zM3 1h1v3H3z'/%3E%3C/svg%3E">
+<!-- Typeface: Atkinson Hyperlegible Next, (c) 2020-2024 The Atkinson Hyperlegible Next Project Authors
+     (https://github.com/googlefonts/atkinson-hyperlegible-next), SIL Open Font License 1.1 (https://openfontlicense.org), subset. -->
+<style>
+@font-face { font-family: Atkinson; src: url(data:font/woff2;base64,@@FONT1@@) format("woff2"); font-weight: 200 800; }
+@font-face { font-family: Atkinson; src: url(data:font/woff2;base64,@@FONT2@@) format("woff2"); font-weight: 200 800; unicode-range: U+011E-011F, U+0130, U+015E-015F; }
+:root { --ink: #0B3142; --soft: #4A6875; --line: #C9D8DD; --gel: #E8F0F2; --deep: #0E4D64; --madder: #B3304B; --madder-dark: #8F2239; --pad: clamp(1.1rem, 4vw, 3.5rem); }
+* { box-sizing: border-box; margin: 0; }
+html { color-scheme: light; background: #fff; }
+body { font: 400 1.0625rem/1.5 Atkinson, system-ui, sans-serif; color: var(--ink); font-variant-numeric: tabular-nums; }
+button, input { font: inherit; color: inherit; }
+a { color: var(--deep); text-underline-offset: .18em; }
+a:hover { color: var(--madder); }
+:focus-visible { outline: 3px solid var(--madder); outline-offset: 3px; }
+[hidden] { display: none !important; }
+
+.top { display: flex; flex-wrap: wrap; gap: .4rem 1.6rem; align-items: baseline; padding: 1.1rem var(--pad) 0; }
+.top strong { font-weight: 750; font-size: 1.2rem; margin-right: auto; }
+.lang { background: none; border: 0; padding: 0; color: var(--deep); text-decoration: underline; text-underline-offset: .18em; cursor: pointer; }
+.lang:hover { color: var(--madder); }
+
+.head { padding: clamp(1.4rem, 3vw, 2.2rem) var(--pad) 1.4rem; }
+h1 { font-weight: 750; font-size: clamp(2rem, 4.5vw, 3.5rem); line-height: 1.06; letter-spacing: -.022em; max-width: 36ch; text-wrap: balance; }
+.head p { margin-top: .6rem; max-width: 72ch; font-size: 1.1875rem; color: var(--soft); }
+
+.gel { position: relative; background: var(--gel); }
+.gel canvas { display: block; width: 100%; height: clamp(160px, 17vw, 232px); }
+.gel.drop::after { content: attr(data-drop); position: absolute; inset: 0; display: grid; place-items: center; background: rgb(255 255 255 / .88); outline: 4px solid var(--madder); outline-offset: -4px; font-weight: 700; font-size: 1.5rem; }
+.under { display: flex; flex-wrap: wrap; gap: .3rem 2rem; justify-content: space-between; padding: .7rem var(--pad) 0; color: var(--soft); font-size: .9375rem; min-height: 2.9rem; }
+.under p { max-width: 68ch; }
+.key { display: flex; gap: .9rem; }
+.key span::before { content: ""; display: inline-block; width: .72em; height: .72em; margin-right: .32em; background: var(--c); }
+
+main { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 6fr); gap: 2.4rem clamp(2rem, 6vw, 6rem); padding: 1.3rem var(--pad) 3rem; align-items: start; }
+@media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); } .out { order: -1; min-height: 0 !important; } [data-d=yukleniyor] .out, [data-d=secildi] .out { display: none; } }
+h2 { font-weight: 700; font-size: 1.375rem; line-height: 1.25; }
+
+.file { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; align-items: baseline; }
+.file b { font-weight: 700; font-size: 1.375rem; line-height: 1.25; overflow-wrap: anywhere; }
+.file span { color: var(--soft); }
+.plain { background: #fff; border: 1.5px solid var(--ink); padding: .5rem 1rem; cursor: pointer; border-radius: 2px; }
+.plain:hover { background: var(--gel); }
+.pick { margin-top: .8rem; }
+.note { margin-top: .7rem; color: var(--soft); max-width: 60ch; }
+
+fieldset { border: 0; padding: 0; margin-top: 1.4rem; }
+legend { font-weight: 700; padding: 0; margin-bottom: .5rem; }
+.lv { display: flex; max-width: 25rem; border: 1.5px solid var(--ink); border-radius: 2px; }
+.lv label { flex: 1; position: relative; text-align: center; cursor: pointer; }
+.lv label + label { border-left: 1.5px solid var(--ink); }
+.lv input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.lv span { display: block; padding: .5rem 0; font-size: 1.3rem; font-weight: 700; }
+.lv label:hover span { background: var(--gel); }
+.lv input:checked + span { background: var(--deep); color: #fff; }
+.lv input:focus-visible + span { outline: 3px solid var(--madder); outline-offset: 3px; position: relative; z-index: 1; }
+.lvtext { margin-top: .65rem; max-width: 56ch; }
+.warn { color: var(--madder-dark); font-weight: 600; }
+
+.go { margin-top: 1.1rem; display: flex; flex-wrap: wrap; gap: .8rem; align-items: center; }
+.main { background: var(--madder); border: 1.5px solid var(--madder); color: #fff; font-weight: 700; font-size: 1.1875rem; padding: .68rem 1.7rem; border-radius: 2px; cursor: pointer; text-decoration: none; display: inline-block; overflow-wrap: anywhere; }
+.main:hover { background: var(--madder-dark); border-color: var(--madder-dark); color: #fff; }
+
+.out { border-left: 6px solid var(--gel); padding-left: clamp(1rem, 2.4vw, 1.8rem); min-height: 15rem; }
+.out h2 { font-size: clamp(1.5rem, 2.8vw, 2rem); line-height: 1.16; letter-spacing: -.01em; max-width: 22ch; text-wrap: balance; }
+.out dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1.4rem; margin: 1rem 0 1.2rem; }
+.out dt { color: var(--soft); }
+.out dd { margin: 0; }
+.out .go { margin-top: 0; }
+.out p + p, .out .go + p { margin-top: .8rem; }
+.out p { max-width: 56ch; }
+
+footer { border-top: 1.5px solid var(--line); padding: 2rem var(--pad) 3rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.6rem clamp(2rem, 5vw, 4.5rem); }
+footer h2 { font-size: 1.0625rem; margin-bottom: .25rem; }
+footer p { color: var(--soft); max-width: 52ch; }
+code { font: inherit; font-weight: 700; }
+</style>
+</head>
+<body>
+<header class="top"><strong>VisionC</strong>
+  <a href="https://github.com/cuneytinan/VisionC" data-t="source"></a>
+  <button class="lang" id="lang" type="button"></button></header>
+<div class="head"><h1 data-t="h1"></h1><p data-t="sub"></p></div>
+
+<div class="gel" id="gel"><canvas id="cv" role="img"></canvas></div>
+<div class="under"><p id="cap" aria-live="polite"></p>
+  <div class="key" aria-hidden="true"><span style="--c:#0E4D64">A</span><span style="--c:#8CC7D1">G</span><span style="--c:#B3304B">C</span><span style="--c:#F0A9A0">T</span></div></div>
+
+<main>
+  <section>
+    <div class="file"><b id="fname"></b><span id="fsize"></span></div>
+    <div class="pick"><button class="plain" id="pick" type="button" data-t="pick"></button><input id="inp" type="file" hidden></div>
+    <p class="note" id="fnote" hidden></p>
+    <fieldset id="levels"><legend data-t="level"></legend>
+      <div class="lv" id="lv"></div>
+      <p class="lvtext" id="lvtext" aria-live="polite"></p></fieldset>
+    <div class="go"><button class="main" id="go" type="button"></button><button class="plain" id="stop" type="button" data-t="stop" hidden></button></div>
+  </section>
+  <section class="out" id="out" aria-live="polite"></section>
+</main>
+
+<footer>
+  <div><h2 data-t="f1h"></h2><p data-t="f1"></p></div>
+  <div><h2 data-t="f2h"></h2><p data-t="f2"></p></div>
+  <div><h2 data-t="f3h"></h2><p data-t="f3"></p></div>
+</footer>
+
+<script id="wasm" type="text/plain">@@WASM@@</script>
+<script id="ornek" type="text/plain">@@EXAMPLE@@</script>
+<script id="isci" type="text/plain">@@WORKER@@</script>
+<script>
+'use strict';
+const DIL = {
+en: {
+  other: 'Türkçe', title: 'VisionC: compress DNA files in your browser', source: 'Source code on GitHub',
+  h1: 'Compress DNA files in your browser',
+  sub: 'Every byte comes back exactly as it was. Your file is not uploaded: this page has no permission to send anything anywhere.',
+  pick: 'Choose another file', drop: 'Drop the file here', level: 'Level', stop: 'Stop',
+  ornek: 'An example to start with. You can also drop your own FASTA file, plain sequence or .vc file on this page.',
+  lv: ['2 bits per base, no pattern search. Finishes almost at once.',
+       'The quickest level that looks for patterns.',
+       'The default. A good balance of size and time.',
+       'Smaller files than level 2, in up to twice the time.',
+       'Slow: about ten times longer than level 2, and it needs about 1.2 GB of memory.',
+       'The smallest files, and the slowest: over ten times longer than level 2, with about 1.5 GB of memory.'],
+  est: t => ` Roughly ${t} for this file.`,
+  go: { sikistir: 'Compress', ac: 'Decompress' }, working: { sikistir: 'Compressing', ac: 'Decompressing', dogrula: 'Checking' },
+  capReady: 'The strip above is your file: each column is a sample from that part of it, one square per base.',
+  capVc: 'A compressed file. Its bases appear once it is open.',
+  capRun: (p, t) => `${p} done${t ? `, about ${t} left` : ''}.`, capStart: 'Preparing the tables.',
+  capDone: p => `What is still painted is the compressed file: ${p} of the original. Where the strip dips, the sequence repeats itself.`,
+  capDoneFlat: p => `What is still painted is the compressed file: ${p} of the original.`,
+  capOpen: 'The file is back in full.',
+  idleH: 'Nothing compressed yet', idle: { sikistir: 'Press Compress and watch the strip: its columns fall to the size each part of the file really takes.', ac: 'This is a VisionC file. Press Decompress to get the original back.' },
+  became: (a, b) => `${a} became ${b}`, opened: b => `Opened: ${b}`,
+  bpb: 'Bits per base', time: 'Time', bases: 'Bases', mem: 'Memory', share: 'Of the original', sum: 'Checksum', sumOk: 'matches',
+  down: n => `Download ${n}`, check: 'Open it again and compare', same: n => `Identical. All ${n} bytes match the original.`, diff: 'The restored file is different from the original. Please do not use this result, and report it on GitHub.',
+  text: 'No DNA was found in this file, so it was compressed as general text. RNA written with U is treated this way too.',
+  unz: 'This file was gzipped. It is unpacked first, so the .vc file restores the unpacked version.', unzBad: 'This .gz file cannot be unpacked here. Unpack it on your computer and choose the result.',
+  stopped: 'Stopped', stoppedP: 'No file was made.', failH: 'It did not work', 
+  eMem: 'The browser could not give this level enough memory. Choose a lower level, or use the command-line program for very large files.',
+  eVc: 'This is not a VisionC file, or it is damaged.', eSum: 'The file is damaged: its content does not match the checksum stored in it.', eBig: 'The file is too large. The limit is about 4.29 GB.', eEmpty: 'The file is empty.',
+  eBrowser: 'This browser is too old to run VisionC. A current version of Chrome, Edge, Firefox or Safari should work.', eOther: 'The program stopped with this message:',
+  f1h: 'Same files as the program', f1: 'This is the C program itself, compiled for the browser. A file made here opens with the command-line version 1.0, and the other way round.',
+  f2h: 'When to use the program instead', f2: 'Here it runs two to five times slower, and a tab can use at most 4 GB of memory. For whole genomes, build the C version: it is one file.',
+  f3h: 'Works without a connection', f3: 'The page is a single file. Save it, and it keeps working offline. VisionC 1.0, MIT licence.',
+  s: 's', min: 'min', h: 'h', loc: 'en-US' },
+tr: {
+  other: 'English', title: 'VisionC: DNA dosyalarını tarayıcıda sıkıştır', source: 'Kaynak kod GitHub’da',
+  h1: 'DNA dosyalarını tarayıcıda sıkıştır',
+  sub: 'Her bayt aynen geri gelir. Dosya hiçbir yere yüklenmez: bu sayfanın dışarıya veri gönderme izni yok.',
+  pick: 'Başka dosya seç', drop: 'Dosyayı buraya bırak', level: 'Seviye', stop: 'Durdur',
+  ornek: 'Başlangıç için bir örnek. Kendi FASTA dosyanı, düz dizini ya da .vc dosyanı da bu sayfaya bırakabilirsin.',
+  lv: ['Baz başına 2 bit, desen aramaz. Neredeyse anında biter.',
+       'Desen arayan en hızlı seviye.',
+       'Varsayılan. Boyut ile süre arasında iyi bir denge.',
+       'Seviye 2’den küçük dosya, en çok iki kat süre.',
+       'Yavaş: seviye 2’den yaklaşık on kat uzun sürer ve yaklaşık 1,2 GB bellek ister.',
+       'En küçük dosya ve en yavaş seviye: seviye 2’den on kattan uzun sürer, yaklaşık 1,5 GB bellek ister.'],
+  est: t => ` Bu dosya için kabaca ${t}.`,
+  go: { sikistir: 'Sıkıştır', ac: 'Aç' }, working: { sikistir: 'Sıkıştırılıyor', ac: 'Açılıyor', dogrula: 'Karşılaştırılıyor' },
+  capReady: 'Yukarıdaki şerit dosyanın kendisi: her sütun dosyanın o yerinden bir örnek, her kare bir baz.',
+  capVc: 'Sıkıştırılmış bir dosya. Bazları açılınca görünecek.',
+  capRun: (p, t) => `${p} bitti${t ? `, yaklaşık ${t} kaldı` : ''}.`, capStart: 'Tablolar hazırlanıyor.',
+  capDone: p => `Boyalı kalan alan sıkışmış dosyadır: aslının ${p} kadarı. Şeridin çöktüğü yerlerde dizi kendini tekrarlıyor.`,
+  capDoneFlat: p => `Boyalı kalan alan sıkışmış dosyadır: aslının ${p} kadarı.`,
+  capOpen: 'Dosya bütünüyle geri geldi.',
+  idleH: 'Henüz bir şey sıkıştırılmadı', idle: { sikistir: 'Sıkıştır’a bas ve şeridi izle: sütunlar, dosyanın o bölümünün gerçekte tuttuğu yere kadar iner.', ac: 'Bu bir VisionC dosyası. Aslını geri almak için Aç’a bas.' },
+  became: (a, b) => `${a} idi, ${b} oldu`, opened: b => `Açıldı: ${b}`,
+  bpb: 'Baz başına bit', time: 'Süre', bases: 'Baz', mem: 'Bellek', share: 'Aslına oranı', sum: 'Sağlama', sumOk: 'tutuyor',
+  down: n => `${n} dosyasını indir`, check: 'Yeniden aç ve karşılaştır', same: n => `Aynı. ${n} baytın hepsi aslıyla eşleşiyor.`, diff: 'Geri açılan dosya aslından farklı. Bu sonucu kullanma ve lütfen GitHub’da bildir.',
+  text: 'Bu dosyada DNA bulunamadı, genel metin olarak sıkıştırıldı. U harfiyle yazılmış RNA da böyle işlenir.',
+  unz: 'Dosya gzip’liydi. Önce açıldı; .vc dosyası açılmış hâlini geri verir.', unzBad: 'Bu .gz dosyası burada açılamıyor. Bilgisayarında açıp çıkan dosyayı seç.',
+  stopped: 'Durduruldu', stoppedP: 'Dosya oluşturulmadı.', failH: 'Olmadı',
+  eMem: 'Tarayıcı bu seviyeye yetecek belleği veremedi. Daha düşük bir seviye seç; çok büyük dosyalarda komut satırı programını kullan.',
+  eVc: 'Bu bir VisionC dosyası değil ya da dosya bozuk.', eSum: 'Dosya bozuk: içeriği, içinde saklanan sağlamayla tutmuyor.', eBig: 'Dosya çok büyük. Sınır yaklaşık 4,29 GB.', eEmpty: 'Dosya boş.',
+  eBrowser: 'Bu tarayıcı VisionC’yi çalıştıramayacak kadar eski. Chrome, Edge, Firefox ya da Safari’nin güncel bir sürümü çalıştırmalı.', eOther: 'Program şu iletiyle durdu:',
+  f1h: 'Programla aynı dosyalar', f1: 'Bu, C programının kendisi; tarayıcı için derlendi. Burada yapılan dosya komut satırındaki 1.0 ile açılır, tersi de geçerli.',
+  f2h: 'Ne zaman programı kullanmalı', f2: 'Burada iki ila beş kat yavaş çalışır, bir sekme de en çok 4 GB bellek kullanabilir. Bütün genomlar için C sürümünü derle: tek dosya.',
+  f3h: 'Bağlantısız da çalışır', f3: 'Sayfa tek bir dosya. Kaydedersen internetsiz de çalışır. VisionC 1.0, MIT lisansı.',
+  s: 'sn', min: 'dk', h: 'sa', loc: 'tr-TR' } };
+let dil = location.hash === '#tr' || (location.hash !== '#en' && /^tr/i.test(navigator.language)) ? 'tr' : 'en', T = DIL[dil];
+const $ = id => document.getElementById(id), say = (x, k = 0) => x.toLocaleString(T.loc, { minimumFractionDigits: k, maximumFractionDigits: k });
+const boy = b => b < 1000 ? `${say(b)} B` : b < 1e6 ? `${say(b / 1e3, b < 1e4 ? 1 : 0)} KB` : b < 1e9 ? `${say(b / 1e6, b < 1e8 ? 1 : 0)} MB` : `${say(b / 1e9, 2)} GB`;
+const sure = s => s < 10 ? `${say(s, 1)} ${T.s}` : s < 100 ? `${say(s)} ${T.s}` : s < 5400 ? `${say(s / 60)} ${T.min}` : `${say(s / 3600, 1)} ${T.h}`;
+const yuzde = (x, k = 0) => dil === 'tr' ? `%${say(100 * x, k)}` : `${say(100 * x, k)}%`;
+const b64 = id => { const e = $(id), s = atob(e.textContent.trim()), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; };
+const HIZ = [1e8, 2.5e6, 1.25e6, 1.05e6, 1.2e5, 1.1e5];     /* baz/s; insan 21. kromozomu, Chrome, 2,1 GHz sunucu */
+
+/* ---- şerit: her sütun dosyanın bir yeri; boyalı yükseklik = o yerin sıkışmış boyu / asıl boyu ---- */
+const cv = $('cv'), cx = cv.getContext('2d'), RENK = { A: '#0E4D64', G: '#8CC7D1', C: '#B3304B', T: '#F0A9A0' }, GRI = '#B9C8CE', AZ = matchMedia('(prefers-reduced-motion: reduce)');
+let sut = 0, sat = 0, hucre = 8, ornekler = [], hedef = [], simdiki = [], kare = 0;
+function olcule() { const w = cv.clientWidth, h = cv.clientHeight, d = Math.min(devicePixelRatio || 1, 3); cv.width = Math.round(w * d); cv.height = Math.round(h * d); cx.setTransform(d, 0, 0, d, 0, 0);
+  hucre = w < 600 ? 6 : 8; const s = Math.ceil(w / hucre), y = s !== sut; sut = s; sat = Math.ceil(h / hucre); return y; }
+function ciz() { const h = cv.clientHeight; cx.clearRect(0, 0, cv.clientWidth, h);
+  for (let c = 0; c < sut; c++) { const ust = h * (1 - simdiki[c]), o = ornekler[c] || ''; for (let r = 0; r < sat; r++) { const alt = h - r * hucre; if (alt <= ust) break;
+      cx.fillStyle = RENK[o[r]] || GRI; const y = Math.max(ust, alt - hucre + 1); if (alt - y > .2) cx.fillRect(c * hucre, y, hucre - 1, alt - y); } } }
+function oyna() { kare = 0; let kal = false; for (let c = 0; c < sut; c++) { const f = hedef[c] - simdiki[c]; if (AZ.matches || Math.abs(f) < .002) simdiki[c] = hedef[c]; else { simdiki[c] += f * .16; kal = true; } } ciz(); if (kal) kare = requestAnimationFrame(oyna); }
+const canlan = () => { if (!kare) kare = requestAnimationFrame(oyna); };
+function yukseklik(f) { for (let c = 0; c < sut; c++) hedef[c] = Math.min(1, Math.max(0, f(c / sut, (c + 1) / sut, c))); canlan(); }
+function ata(v) { hedef = Array(sut).fill(v); simdiki = Array(sut).fill(v); }
+async function ornekle(b) { const n = b.size, bu = ++ornekle.no, al = sat + 8, y = []; if (!n) { ornekler = []; return; }
+  if (n < 4e6) { const m = new TextDecoder('latin1').decode(await b.arrayBuffer()); for (let c = 0; c < sut; c++) y.push(m.substr(Math.floor(c * n / sut), al)); }
+  else y.push(...await Promise.all(Array.from({ length: sut }, (_, c) => { const p = Math.floor(c * n / sut); return b.slice(p, p + al).arrayBuffer().then(a => new TextDecoder('latin1').decode(a)); })));
+  if (bu === ornekle.no) { ornekler = y.map(s => s.replace(/[\r\n]/g, '').toUpperCase()); ciz(); } }
+ornekle.no = 0;
+
+/* ---- durum ---- */
+const S = { dosya: null, ad: '', ornek: false, gz: false, is: 'sikistir', seviye: 2, durum: 'yukleniyor', son: null, mal: null, oran: 0, t0: 0, not: '' };
+let isci = null, hazir = null;
+function isciAc() { isci = new Worker(isciAc.url); hazir = new Promise((ok, ret) => { isci.onmessage = e => { if (e.data.tur === 'hazir') ok(); else if (e.data.tur === 'bitti') ret(new Error(e.data.hata)); }; isci.onerror = e => ret(new Error(e.message)); }); isci.postMessage({ wasm: isciAc.wasm }); hazir.catch(() => {}); }
+async function kos(m, ilerle) { await hazir; const w = isci; return new Promise(ok => { w.onmessage = e => e.data.tur === 'ilerleme' ? ilerle && ilerle(e.data) : ok(e.data); w.onerror = e => ok({ kod: -1, r: {}, hata: e.message || 'worker' }); w.postMessage(m); }); }
+const ileti = h => /out of memory|memory access|Out of memory|could not allocate|budget too small/i.test(h) ? T.eMem : /not a VisionC file/.test(h) ? T.eVc : /CHECKSUM/.test(h) ? T.eSum : /too large/.test(h) ? T.eBig : null;
+
+function el(t, o = {}, ...c) { const e = document.createElement(t); for (const [k, v] of Object.entries(o)) k === 'on' ? e.addEventListener('click', v) : k in e ? e[k] = v : e.setAttribute(k, v); e.append(...c.filter(x => x != null)); return e; }
+function altyazi(kalan) { const d = S.durum, s = S.son; $('cap').textContent = d === 'calisiyor' ? (S.oran ? T.capRun(yuzde(S.oran), kalan > 1 ? sure(kalan) : '') : T.capStart)
+    : d === 'bitti' && s.is === 'sikistir' ? (s.mal ? T.capDone : T.capDoneFlat)(yuzde(s.boy / S.dosya.size, 1)) : d === 'bitti' ? T.capOpen : S.is === 'ac' ? T.capVc : S.dosya ? T.capReady : ''; }
+function sagCiz() { const o = $('out'), s = S.son; o.replaceChildren(); const d = S.durum;
+  if (d === 'calisiyor') { o.append(el('h2', { textContent: T.working[S.kosan] })); return; }
+  if (d === 'durdu') { o.append(el('h2', { textContent: T.stopped }), el('p', { className: 'note', textContent: T.stoppedP })); return; }
+  if (d === 'hata') { const m = S.hataAnahtar ? T[S.hataAnahtar] : ileti(S.not); o.append(el('h2', { textContent: T.failH }), el('p', { className: 'note', textContent: m || T.eOther })); if (!m) o.append(el('p', {}, el('code', { textContent: S.not || '?' }))); return; }
+  if (d !== 'bitti') { o.append(el('h2', { textContent: T.idleH }), el('p', { className: 'note', textContent: T.idle[S.is] })); if (S.is === 'ac') o.firstChild.remove(); return; }
+  const sik = s.is === 'sikistir', dl = el('dl'), sr = (a, b) => dl.append(el('dt', { textContent: a }), el('dd', { textContent: b }));
+  o.append(el('h2', { textContent: sik ? T.became(boy(S.dosya.size), boy(s.boy)) : T.opened(boy(s.boy)) }));
+  const baz = +s.r.bases || 0; if (sik) sr(T.share, yuzde(s.boy / S.dosya.size, 1)); if (baz) { sr(T.bases, say(baz)); if (sik) sr(T.bpb, say(s.boy * 8 / baz, 3)); }
+  if (!sik) sr(T.sum, T.sumOk); sr(T.time, sure(s.sn)); sr(T.mem, boy(s.bellek)); o.append(dl);
+  const g = el('div', { className: 'go' }, el('a', { className: 'main', href: s.url, download: s.ad, textContent: T.down(s.ad) }));
+  if (sik && s.dogru == null) g.append(el('button', { className: 'plain', type: 'button', textContent: T.check, on: dogrula })); o.append(g);
+  if (sik && (s.r.core === 'text' || s.r.core === 'store')) o.append(el('p', { className: 'note', textContent: T.text }));
+  if (s.dogru != null) o.append(el('p', { className: s.dogru ? '' : 'warn', textContent: s.dogru ? T.same(say(S.dosya.size)) : T.diff })); }
+function seviyeYaz() { const p = $('lvtext'), k = S.seviye, n = S.dosya ? S.dosya.size : 0, t = n / HIZ[k]; p.className = 'lvtext' + (k > 3 ? ' warn' : ''); p.textContent = T.lv[k] + (n && t > 5 ? T.est(sure(t)) : ''); }
+function yaz() { document.body.dataset.d = S.durum; $('cap').setAttribute('aria-live', S.durum === 'calisiyor' ? 'off' : 'polite'); document.documentElement.lang = dil; T = DIL[dil]; document.title = T.title; for (const e of document.querySelectorAll('[data-t]')) e.textContent = T[e.dataset.t];
+  $('lang').textContent = T.other; $('lang').lang = dil === 'tr' ? 'en' : 'tr'; $('gel').dataset.drop = T.drop; const c = S.durum === 'calisiyor';
+  $('fname').textContent = S.ad; $('fsize').textContent = S.dosya ? boy(S.dosya.size) : ''; $('fnote').hidden = !(S.ornek || S.gz); $('fnote').textContent = S.gz ? T.unz : T.ornek;
+  $('levels').hidden = S.is === 'ac'; $('go').textContent = T.go[S.is]; $('go').hidden = c || !S.dosya; $('stop').hidden = !c; $('pick').disabled = c; for (const i of document.querySelectorAll('.lv input')) i.disabled = c;
+  seviyeYaz(); altyazi(); sagCiz(); cv.setAttribute('aria-label', $('cap').textContent); }
+
+function birak() { if (S.son && S.son.url) URL.revokeObjectURL(S.son.url); S.son = null; S.mal = null; S.hataAnahtar = ''; S.not = ''; S.oran = 0; }
+async function sec(b, ad, ek = {}) { birak(); const bas = new Uint8Array(await b.slice(0, 4).arrayBuffer()); let gz = false;
+  if (bas[0] === 0x1f && bas[1] === 0x8b) { try { b = await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).blob(); ad = ad.replace(/\.(b?gz)$/i, ''); gz = true; } catch { S.durum = 'hata'; S.hataAnahtar = 'unzBad'; yaz(); return; } }
+  const vc = !gz && String.fromCharCode(...bas) === 'VSC7';
+  Object.assign(S, { dosya: b, ad, ornek: !!ek.ornek, gz, is: vc ? 'ac' : 'sikistir', durum: 'secildi' }); if (!b.size) { S.dosya = null; S.durum = 'hata'; S.hataAnahtar = 'eEmpty'; ornekler = []; ata(0); ciz(); yaz(); return; }
+  if (vc) { ornekle.no++; ornekler = []; ata(.22); ciz(); } else { ata(1); await ornekle(b); } yaz(); }
+async function basla() { if (!S.dosya || S.durum === 'calisiyor') return; const is = S.is; birak(); S.durum = 'calisiyor'; S.kosan = is; S.t0 = performance.now(); if (is === 'sikistir') ata(1); else { ornekler = []; ata(.22); } ciz(); yaz(); goster();
+  const n = S.dosya.size; const s = await kos({ is, dosya: S.dosya, seviye: S.seviye }, m => { if (S.durum !== 'calisiyor') return; const t = (performance.now() - S.t0) / 1000; S.oran = m.oran; altyazi(m.oran > .03 ? t * (1 - m.oran) / m.oran : 0); document.title = `${yuzde(m.oran)} VisionC`;
+      if (is === 'sikistir' && m.mal) yukseklik((a, b) => b <= m.yer ? pay(m.mal, a, b, n) : 1); else if (is === 'ac') yukseklik((a, b) => b <= m.oran ? 1 : .22); });
+  bitir(s, is); }
+const pay = (mal, a, b, n) => { const K = mal.length, x = a * K, y = b * K; let t = 0; for (let k = Math.floor(x); k < y && k < K; k++) t += mal[k] * (Math.min(y, k + 1) - Math.max(x, k)); return t / ((b - a) * n); };
+function bitir(s, is) { if (s.kod !== 0) { S.durum = 'hata'; S.not = (s.hata || '').split('\n').filter(x => x.trim()).pop() || ''; if (is === 'sikistir') yukseklik(() => 1); isci.terminate(); isciAc(); yaz(); return; }
+  s.is = is; s.url = URL.createObjectURL(s.blob); s.ad = is === 'sikistir' ? S.ad + '.vc' : /\.vc$/i.test(S.ad) ? S.ad.slice(0, -3) : S.ad + '.restored'; S.son = s; S.durum = 'bitti';
+  if (is === 'sikistir') { const n = S.dosya.size, m = s.mal; yukseklik(m ? (a, b) => pay(m, a, b, n) : () => s.boy / n); } else { yukseklik(() => 1); ornekle(s.blob); }
+  yaz(); }
+const goster = () => { $('stop').focus({ preventScroll: true }); const g = $('gel'); if (g.getBoundingClientRect().top < 0) g.scrollIntoView({ behavior: AZ.matches ? 'auto' : 'smooth' }); };
+async function dogrula() { const s = S.son; S.durum = 'calisiyor'; S.kosan = 'dogrula'; S.oran = 0; S.t0 = performance.now(); yaz(); const r = await kos({ is: 'dogrula', dosya: s.blob, asil: S.dosya }, m => { if (S.durum !== 'calisiyor') return; const t = (performance.now() - S.t0) / 1000; S.oran = m.oran; altyazi(m.oran > .03 ? t * (1 - m.oran) / m.oran : 0); });
+  if (S.son !== s) return; s.dogru = r.kod === 0 && r.ayni === true; S.durum = 'bitti'; yaz(); }
+function durdur() { isci.terminate(); isciAc(); if (S.kosan === 'dogrula') { S.durum = 'bitti'; yaz(); return; } birak(); S.durum = 'durdu'; yukseklik(() => S.is === 'ac' ? .22 : 1); yaz(); }
+
+$('lv').replaceChildren(); for (let k = 0; k < 6; k++) { const i = el('input', { type: 'radio', name: 'lv', value: String(k), checked: k === 2 }); i.addEventListener('change', () => { S.seviye = k; seviyeYaz(); }); $('lv').append(el('label', {}, i, el('span', { textContent: String(k) }))); }
+$('lang').onclick = () => { dil = dil === 'tr' ? 'en' : 'tr'; history.replaceState(null, '', '#' + dil); yaz(); };
+$('pick').onclick = () => $('inp').click(); $('inp').onchange = e => { const f = e.target.files[0]; if (f) sec(f, f.name); e.target.value = ''; };
+$('go').onclick = basla; $('stop').onclick = durdur;
+let ust = 0; const dosyaMi = e => [...(e.dataTransfer?.types || [])].includes('Files');
+addEventListener('dragenter', e => { if (dosyaMi(e)) { ust++; $('gel').classList.add('drop'); } }); addEventListener('dragleave', e => { if (dosyaMi(e) && --ust <= 0) { ust = 0; $('gel').classList.remove('drop'); } });
+addEventListener('dragover', e => { if (dosyaMi(e)) e.preventDefault(); }); addEventListener('drop', e => { if (!dosyaMi(e)) return; e.preventDefault(); ust = 0; $('gel').classList.remove('drop'); const f = e.dataTransfer.files[0]; if (f && S.durum !== 'calisiyor') sec(f, f.name); });
+addEventListener('beforeunload', e => { if (S.durum === 'calisiyor') e.preventDefault(); });
+new ResizeObserver(() => { const y = olcule(); if (y) { const s = S.son, ic = S.durum === 'calisiyor'; ata(S.is === 'ac' && S.durum !== 'bitti' ? .22 : 1); if (s && s.is === 'sikistir') { const n = S.dosya.size; hedef = hedef.map((_, c) => s.mal ? Math.min(1, pay(s.mal, c / sut, (c + 1) / sut, n)) : s.boy / n); simdiki = hedef.slice(); }
+    const b = s && s.is === 'ac' ? s.blob : S.is === 'sikistir' ? S.dosya : null; if (b && !ic) ornekle(b); } ciz(); }).observe(cv);
+
+(async () => { olcule(); ata(1); yaz();
+  try { isciAc.url = URL.createObjectURL(new Blob([$('isci').textContent], { type: 'text/javascript' })); isciAc.wasm = b64('wasm'); isciAc(); const s = await kos({ is: 'ac', dosya: new Blob([b64('ornek')]) }); if (s.kod !== 0) throw new Error(s.hata);
+    if (S.durum === 'yukleniyor') await sec(s.blob, 'yeast_chromosome_I.fa', { ornek: true }); }
+  catch (e) { S.durum = 'hata'; S.hataAnahtar = typeof WebAssembly === 'object' ? '' : 'eBrowser'; S.not = String(e.message || e); if (S.hataAnahtar || /WebAssembly|wasm|CompileError/i.test(S.not)) S.hataAnahtar = 'eBrowser'; yaz(); } })();
+</script>
+</body>
+</html>

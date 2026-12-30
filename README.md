@@ -6,6 +6,8 @@
 
 A lossless DNA compressor. One C file, no dependencies, no floating point.
 
+**[Try it in your browser](https://cuneytinan.github.io/VisionC/)**: nothing to install, and your file never leaves your computer.
+
 - Compresses FASTA files (multi-record, soft-masked lowercase, N/IUPAC letters, CRLF line endings) and plain sequences so
   that they come back **byte for byte**. Files that are not DNA (protein, text, binary, RNA written with U) go through a
   general text model.
@@ -225,6 +227,25 @@ visionc d output.vc restored            decompress (stops with an error and writ
 Limits: input up to ~4.29 GB. The whole sequence is kept in memory at 2 bits per base: ~0.25 bytes per base, plus the tables of
 the level (whole human genome: `-0` 0.7 GiB, `-1` 0.8 GiB, `-2` 0.8 GiB, `-3` 1.0 GiB, `-4` 2.9 GiB, `-5` 10.5 GiB).
 
+### In the browser
+
+https://cuneytinan.github.io/VisionC/ is the same C program compiled to WebAssembly, as a single page (`docs/index.html`, built by
+`src/web/build.py`). It writes the same files: what the page compresses opens with the command-line program, and the other way
+round. This was checked in Chrome 159 on 92 combinations of file and level, compressed and reopened. Nothing is uploaded: the
+page's security policy blocks every network request, and a saved copy works offline.
+
+It is two to five times slower than the native build. Human chromosome 21, compression, single runs on a shared virtual machine (Xeon 2.1 GHz):
+
+| Level | C program | Chrome |
+|---|---|---|
+| `-1` | 2.8 s | 15.2 s |
+| `-2` | 8.2 s | 30.4 s |
+| `-3` | 17.3 s | 34.8 s |
+| `-4` | 77 s | 318 s |
+
+A browser tab can use at most 4 GB of memory, so very long sequences need a lower level or the C program; the whole human genome
+at `-5` does not fit. Not tested in Firefox, in Safari or on phones.
+
 ## How it works
 
 Bit-level context mixing. Each base is split into two binary decisions; the probability of each decision comes from:
@@ -312,6 +333,7 @@ files: `rekor/README.md`.
 |---|---|
 | `src/visionc.c` | The whole program |
 | `src/FORMAT.md` | File format (VSC7) |
+| `docs/index.html`, `src/web/` | Browser version: the built page, and its sources and build script |
 | `src/test/` | Portability matrix, corrupt input test, test input generator |
 | `src/compare.py`, `src/pareto.py`, `src/install_jarvis3.sh` | Comparison with other tools, Pareto page, installing JARVIS3 at a pinned version |
 | `src/download_data.sh`, `src/download_extra_data.sh`, `src/prep.py` | Download and prepare the data at pinned versions (extra: fly genome, DNAcorpus) |
@@ -342,6 +364,8 @@ MIT. See `LICENSE`.
 [Ölçümler](#kendi-makinemizde-ölçümler) · [Karşılaştırma](#başka-araçlarla-karşılaştırma) · [Derleme ve kullanım](#derleme-ve-kullanım) · [Nasıl çalışır](#nasıl-çalışır) · [Doğrulama](#doğrulama) · [Bütün genom rekoru](#bütün-genom-rekoru-sinir-ağıyla-visionc)
 
 Kayıpsız DNA sıkıştırıcı. Tek C dosyası, bağımlılık yok, kayan nokta yok.
+
+**[Tarayıcıda dene](https://cuneytinan.github.io/VisionC/#tr)**: kurulum gerekmez, dosya bilgisayarından çıkmaz.
 
 - FASTA dosyalarını (çok kayıtlı, küçük harf maskeli, N/IUPAC harfli, CRLF satır sonlu) ve düz dizileri **bayt bayt**
   geri getirecek şekilde sıkıştırır. DNA olmayan dosyaları (protein, metin, ikili, U harfiyle yazılmış RNA) genel bir metin
@@ -556,6 +580,25 @@ visionc d cikti.vc geri                   aç (özet tutmazsa hata verir ve dosy
 Sınırlar: girdi en fazla ~4,29 GB. Dizinin tamamı bellekte 2 bit/baz tutulur: baz başına ~0,25 bayt, üstüne seviyenin tabloları
 (bütün insan genomu: `-0` 0,7 GiB, `-1` 0,8 GiB, `-2` 0,8 GiB, `-3` 1,0 GiB, `-4` 2,9 GiB, `-5` 10,5 GiB).
 
+### Tarayıcıda
+
+https://cuneytinan.github.io/VisionC/#tr aynı C programının WebAssembly'ye derlenmiş hâli, tek sayfa (`docs/index.html`; `src/web/build.py`
+üretir). Aynı dosyaları yazar: sayfada sıkıştırılan dosya komut satırı programıyla açılır, tersi de geçerli. Chrome 159'da 92
+dosya ve seviye birleşimi sıkıştırılıp geri açılarak denetlendi. Hiçbir şey yüklenmez: sayfanın güvenlik kuralı bütün ağ
+isteklerini engeller; kaydedilen kopyası internetsiz de çalışır.
+
+Yerel derlemeden iki ila beş kat yavaştır. İnsan 21. kromozomu, sıkıştırma, paylaşımlı bir sanal makinede tek koşu (Xeon 2,1 GHz):
+
+| Seviye | C programı | Chrome |
+|---|---|---|
+| `-1` | 2,8 s | 15,2 s |
+| `-2` | 8,2 s | 30,4 s |
+| `-3` | 17,3 s | 34,8 s |
+| `-4` | 77 s | 318 s |
+
+Bir sekme en çok 4 GB bellek kullanabilir; çok uzun dizilerde daha düşük bir seviye ya da C programı gerekir, bütün insan genomu
+`-5` ile sığmaz. Firefox'ta, Safari'de ve telefonda sınanmadı.
+
 ## Nasıl çalışır
 
 Bit düzeyinde bağlam karıştırma (context mixing). Her baz iki ikili karara bölünür; her karar için olasılık şu kaynaklardan
@@ -638,6 +681,7 @@ VisionC'nin modelini taban alan ayrı bir araç, 9,9 milyon parametreli bir kar�
 |---|---|
 | `src/visionc.c` | Programın tamamı |
 | `src/FORMAT.md` | Dosya biçimi (VSC7) |
+| `docs/index.html`, `src/web/` | Tarayıcı sürümü: üretilmiş sayfa; kaynakları ve üretme betiği |
 | `src/test/` | Taşınabilirlik matrisi, bozuk girdi testi, test girdisi üreteci |
 | `src/compare.py`, `src/pareto.py`, `src/install_jarvis3.sh` | Başka araçlarla karşılaştırma, Pareto sayfası, JARVIS3'ü sabit sürümüyle kurma |
 | `src/download_data.sh`, `src/download_extra_data.sh`, `src/prep.py` | Verileri sabit sürümleriyle indirip hazırlar (ek: sinek genomu, DNAcorpus) |
