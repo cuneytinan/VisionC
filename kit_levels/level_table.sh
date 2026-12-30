@@ -126,7 +126,7 @@ kos() {
             acs=$(deger "$W/is/$isim.d.txt" sure_s); ackb=$(deger "$W/is/$isim.d.txt" tepe_kb)
         else dog=ACMA_HATASI; fi
     else
-        grep -q "butce yetmez" "$W/is/$isim.c.log" 2>/dev/null && dc="butce_yetmez"
+        grep -qE "budget too small|butce yetmez" "$W/is/$isim.c.log" 2>/dev/null && dc="butce_yetmez"
         dog="$dc"
     fi
     rm -f "$c" "$r"

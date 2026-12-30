@@ -1,4 +1,8 @@
-/* visionc.c — VisionC v0.7: DNA dizileri için kayıpsız sıkıştırıcı.
+/* visionc.c — VisionC 1.0: a lossless compressor for DNA sequences. One file, no dependencies, integer arithmetic only.
+ * Build: gcc -O3 -march=native -o visionc visionc.c      Usage: ./visionc --help      File format: src/FORMAT.md
+ * The comments in the code are in Turkish.
+ *
+ * VisionC: DNA dizileri için kayıpsız sıkıştırıcı.
  *
  * Girdi: FASTA (çok kayıtlı; başlıklar, her satır boyu, büyük/küçük harf, N ve IUPAC harfleri, CRLF, boş satırlar,
  * son satır sonunun olup olmaması) ya da düz dizi. Her bayt aynen geri gelir; dosyanın FNV-1a 64 özeti dosyada saklanır,
@@ -49,7 +53,7 @@
 #include <sys/mman.h>
 #endif
 
-#define SURUM "0.21"
+#define SURUM "1.0"
 
 /* Tekrar kümelerinin iç döngüleri AVX2 varsa 8'li (dağılımda 4'lü) şeritlerle koşar; her şerit skaler formülün aynısını aynı
  * genişlikte tamsayılarla hesaplar, sonuç bit bit aynıdır. AVX2 yoksa (ya da -DVC_SKALER ile) skaler yol derlenir. AVX2 yolu yalnız
@@ -73,8 +77,8 @@ static uint64_t ZS[10], Z_;
 /* ==================== tamsayı matematik (her platformda bit bit aynı) ==================== */
 /* İşaretli sağa kaydırma C'de "uygulamaya bağlı"; gcc, clang ve MSVC aritmetik kaydırır (taban bölme). Başka türlü
  * davranan bir derleyici dosyayı sessizce farklı üretmesin diye derleme anında denetlenir. */
-_Static_assert((-1 >> 1) == -1 && (-7 >> 1) == -4, "isaretli saga kaydirma aritmetik olmali");
-_Static_assert(((int64_t)-7 >> 1) == -4 && (INT64_C(-1) >> 63) == -1, "isaretli saga kaydirma aritmetik olmali");
+_Static_assert((-1 >> 1) == -1 && (-7 >> 1) == -4, "right shift of signed integers must be arithmetic");
+_Static_assert(((int64_t)-7 >> 1) == -4 && (INT64_C(-1) >> 63) == -1, "right shift of signed integers must be arithmetic");
 static inline int64_t asr64(int64_t v, int s) { return v >> s; }   /* taban(v / 2^s) */
 static inline int64_t rsh64(int64_t v, int s) { return asr64(v + ((int64_t)1 << (s - 1)), s); } /* en yakına */
 static inline int32_t sat32(int64_t v, int32_t lim) { v = v > lim ? lim : v; v = v < -lim ? -lim : v; return (int32_t)v; }
@@ -219,7 +223,7 @@ static void sp_kur(void) {                          /* SPW, SPM geçerli olmalı
 #define NKD 3            /* kodon modeli girdileri (v0.14; özellik kapalıyken 0) */
 #define NIN1 (NIN0 + NYE + NXC) /* + yerel bileşim ve düzeltme tablosu girdileri (özellikler kapalıyken 0: v0.8 ile aynı sonuç) */
 #define NIN 32           /* NIN1 + NKD = 27 girdi; 32'ye tamamlanır (fazlası hep 0, sonuç aynı): karıştırıcı döngüleri tam vektör katı */
-_Static_assert(NIN1 + NKD <= NIN, "karistirici girdi sayisi");
+_Static_assert(NIN1 + NKD <= NIN, "number of mixer inputs");
 #define RCAP 256
 /* tekrar işaretçisi: l = log2(ağırlık) Q16; y = kaçırma ortalaması Q16; isabet oranı önbelleği */
 /* tekrar kümesi, alan dizileri (SoA) biçiminde: derleyici işaretçiler üzerinde SIMD yapabilsin.
@@ -365,7 +369,7 @@ static long tepe_kb(void) {                      /* Linux: süreç tepe bellek (
 
 static void *buyuk(uint64_t sz) {                /* büyük tablolar: 2 MB hizalı, büyük sayfa önerisi, sıfırlı */
     void *p = NULL;
-    if (sz > (uint64_t)SIZE_MAX / 2) { fprintf(stderr, "bellek yok (%.2f GB istendi)\n", sz / 1e9); exit(1); }
+    if (sz > (uint64_t)SIZE_MAX / 2) { fprintf(stderr, "out of memory (%.2f GB requested)\n", sz / 1e9); exit(1); }
 #ifndef _WIN32
     if (sz >= ((uint64_t)1 << 21)) {
         if (posix_memalign(&p, (size_t)1 << 21, (size_t)sz)) p = NULL;
@@ -376,7 +380,7 @@ static void *buyuk(uint64_t sz) {                /* büyük tablolar: 2 MB hizal
     } else
 #endif
     p = calloc(1, sz ? (size_t)sz : 1);
-    if (!p) { fprintf(stderr, "bellek yok (%.2f GB istendi)\n", sz / 1e9); exit(1); }
+    if (!p) { fprintf(stderr, "out of memory (%.2f GB requested)\n", sz / 1e9); exit(1); }
     AYRILAN += sz;
     return p;
 }
@@ -436,7 +440,7 @@ static void butce(uint64_t n, int rm, uint64_t B) {   /* bütçeye sığan en b�
     cap[0] = lg + 1; cap[1] = lg - 1; cap[2] = lg + 1;
     for (int j = 0; j < 3; j++) { if (cap[j] > 32) cap[j] = 32; if (cap[j] < 22) cap[j] = 22; }
     if (plan_bayt(n, rm, 22, 22, 22, R1B) > B) {
-        fprintf(stderr, "butce yetmez: en az %.2f GB gerekli\n", plan_bayt(n, rm, 22, 22, 22, R1B) / 1e9); exit(1);
+        fprintf(stderr, "budget too small: at least %.2f GB needed\n", plan_bayt(n, rm, 22, 22, 22, R1B) / 1e9); exit(1);
     }
     for (int ilerle = 1; ilerle;) {
         ilerle = 0;
@@ -606,7 +610,7 @@ static void tb_bayt(Tampon *t, int c) {
     if (t->n == t->cap) {
         size_t yc = t->cap ? t->cap * 2 : 4096;
         uint8_t *y = (uint8_t *)realloc(t->b, yc);
-        if (!y) { fprintf(stderr, "bellek yok\n"); exit(1); }
+        if (!y) { fprintf(stderr, "out of memory\n"); exit(1); }
         t->b = y; t->cap = yc;
     }
     t->b[t->n++] = (uint8_t)c;
@@ -1078,8 +1082,8 @@ static void ilerleme(uint64_t i, uint64_t n, const char *ne) {
     if (SESSIZ) return;
     double t = simdi() - T0, hiz = i / (t > 0 ? t : 1e-9);
     char ek[80] = "";                    /* sıkıştırırken o ana dek yazılan bayt (bölge bölge maliyet profili için; yalnız bilgi) */
-    if (ne[0] == 's' && fo) snprintf(ek, sizeof ek, "  cikti %lld bayt i=%llu", (long long)ftell(fo), (unsigned long long)i);
-    fprintf(stderr, "%s %5.1f%%  %.1f/%.1f M baz  %.2f M baz/s  gecen %.1f dk  kalan ~%.1f dk%s%s",
+    if (ne[0] == 'c' && fo) snprintf(ek, sizeof ek, "  out %lld bytes i=%llu", (long long)ftell(fo), (unsigned long long)i);
+    fprintf(stderr, "%s %5.1f%%  %.1f/%.1f M bases  %.2f M bases/s  elapsed %.1f min  left ~%.1f min%s%s",
             ne, 100.0 * i / n, i / 1e6, n / 1e6, hiz / 1e6, t / 60, (n - i) / hiz / 60, ek, isatty(2) ? "   \r" : "\n");
 }
 
@@ -1114,7 +1118,7 @@ static void run(int mode, uint64_t *seq, uint64_t n, int ir, int rm) {
     KF.n = KR.n = 0; KF.mc = KR.mc = INT32_MIN;
     const int onal_dizi = n >= ONAL_DIZI_N;
     for (uint64_t i = 0; i < n; i++) {
-        if (i == sonraki) { ilerleme(i, n, mode ? "acma" : "sikistirma"); sonraki += adim; }
+        if (i == sonraki) { ilerleme(i, n, mode ? "decompressing" : "compressing"); sonraki += adim; }
         uint64_t DF[4], DR[4]; int32_t mxf = 0, mxr = 0;
         ZBAS();
         int af = rm ? set_dist(&KF, DF, &mxf) : 0;
@@ -1481,10 +1485,10 @@ static void run(int mode, uint64_t *seq, uint64_t n, int ir, int rm) {
     }
 #ifdef ZAMAN
     { double t = 0; for (int k = 0; k < 9; k++) t += (double)ZS[k];
-      static const char *ad[9] = {"kume guncelle", "kume normalize", "kume sikistir+indel", "kume dagilim", "kova bul",
-                                  "bit dongusu (karistirici, ag, SSE)", "ters-tumleyen guncelle", "aday + k-mer dizini", "esleme modeli"};
-      fprintf(stderr, "ZAMAN toplam %.0f dongu/baz\n", t / (double)(n ? n : 1));
-      for (int k = 0; k < 9; k++) fprintf(stderr, "  %-36s %5.1f%%  %6.0f dongu/baz\n", ad[k], 100.0 * ZS[k] / t, (double)ZS[k] / (double)(n ? n : 1)); }
+      static const char *ad[9] = {"set update", "set normalize", "set compact+indel", "set distribution", "bucket lookup",
+                                  "bit loop (mixers, network, SSE)", "reverse-complement update", "candidates + k-mer index", "match model"};
+      fprintf(stderr, "TIME total %.0f cycles/base\n", t / (double)(n ? n : 1));
+      for (int k = 0; k < 9; k++) fprintf(stderr, "  %-36s %5.1f%%  %6.0f cycles/base\n", ad[k], 100.0 * ZS[k] / t, (double)ZS[k] / (double)(n ? n : 1)); }
 #endif
     if (!SESSIZ && isatty(2)) fprintf(stderr, "\n");
     W2 = NULL;
@@ -1709,10 +1713,10 @@ static uint64_t hk_plan(uint64_t n) {            /* dizi + tablolar (+ işaretç
     return s;
 }
 static void hk_ad(char *b, size_t bn) {          /* bilgi satırı için ayar özeti */
-    int k = snprintf(b, bn, "baglam=");
+    int k = snprintf(b, bn, "contexts=");
     for (int m = 0; m < HK_NCM && k < (int)bn; m++) k += snprintf(b + k, bn - (size_t)k, "%s%d", m ? "," : "", HK_ORD[m]);
-    if (HK_NP && k < (int)bn) k += snprintf(b + k, bn - (size_t)k, " isaretci=%d k=%d dizin=%d duzeltme=%d", HK_NP, HK_RK, HK_IB, HK_XCM);
-    if (HK_GUCLU && k < (int)bn) snprintf(b + k, bn - (size_t)k, " yuva=%d ek=%d", HK_S, HK_EK);
+    if (HK_NP && k < (int)bn) k += snprintf(b + k, bn - (size_t)k, " pointers=%d k=%d index=%d correction=%d", HK_NP, HK_RK, HK_IB, HK_XCM);
+    if (HK_GUCLU && k < (int)bn) snprintf(b + k, bn - (size_t)k, " slots=%d extras=%d", HK_S, HK_EK);
 }
 static void hk_baslik_yaz(Tampon *h, int kimlik) {      /* kimlik 0 (açık alanlar), 1, 2 (seviye varsayılanı); tohum deseni varsa 2 -> 3, 0 -> 4;
                                                            güçlü çekirdek: 5 (seviye 3'ün varsayılanı), 6 (açık alanlar) */
@@ -1807,7 +1811,7 @@ static void hk_kur(uint64_t n) {                 /* tabloları ayır ve ilk değ
     if (HK_EK & HKE_SSE) {
         const size_t n1 = (size_t)3 << (2 * HK_SSEB), n2 = 3840;
         HAPM = (uint16_t *)malloc(n1 * AB * sizeof(uint16_t)); HAPM2 = (uint16_t *)malloc(n2 * AB * sizeof(uint16_t));
-        if (!HAPM || !HAPM2) { fprintf(stderr, "bellek yok\n"); exit(1); }
+        if (!HAPM || !HAPM2) { fprintf(stderr, "out of memory\n"); exit(1); }
         for (int j = 0; j < AB; j++) {
             const uint16_t v = (uint16_t)hk_kirp16(sq((j - 16) * 128));
             for (size_t c = 0; c < n1; c++) HAPM[c * AB + j] = v;
@@ -1824,7 +1828,7 @@ static void hk_temizle(void) {
 #ifdef ZAMAN                                      /* -DZAMAN: hızlı çekirdeğin aşama süreleri (stderr) */
 static double HK_Z;
 #define HK_ZBAS() (HK_Z = simdi())
-#define HK_ZBIT(ad) (fprintf(stderr, "ZAMAN %-10s %.3f s (baslangictan %.3f s)\n", ad, simdi() - HK_Z, simdi() - T0), HK_Z = simdi())
+#define HK_ZBIT(ad) (fprintf(stderr, "TIME %-10s %.3f s (%.3f s since start)\n", ad, simdi() - HK_Z, simdi() - T0), HK_Z = simdi())
 #else
 #define HK_ZBAS() ((void)0)
 #define HK_ZBIT(ad) ((void)0)
@@ -1891,7 +1895,7 @@ static int hk_calis(int mode, uint64_t *seq, uint64_t n) {       /* mode 0: sık
     }
     HKod K; memset(&K, 0, sizeof K);
     K.x2 = 0xffffffffu; K.b = (uint8_t *)malloc(HKB);
-    if (!K.b) { fprintf(stderr, "bellek yok\n"); exit(1); }
+    if (!K.b) { fprintf(stderr, "out of memory\n"); exit(1); }
     if (mode) for (int j = 0; j < 4; j++) K.xx = (K.xx << 8) | hk_gir(&K);
     uint64_t H = 0, rck = 0, kprev = 0, rprev = 0, rcw = 0;      /* rcw: son bazların ters-tümleyeni, en yeni baz en üstte */
     const int hsp = HSPW != 0, HW = hsp ? HSPW : HK_RK;          /* tohumun açıklığı */
@@ -1900,7 +1904,7 @@ static int hk_calis(int mode, uint64_t *seq, uint64_t n) {       /* mode 0: sık
     uint32_t pf = 0, pr = 0; int kvar = 0;
     const uint64_t adim = n / 1000 + 1; uint64_t sonraki = adim;
     for (uint64_t i = 0; i < n; i++) {
-        if (i == sonraki) { ilerleme(i, n, mode ? "acma" : "sikistirma"); sonraki += adim; }
+        if (i == sonraki) { ilerleme(i, n, mode ? "decompressing" : "compressing"); sonraki += adim; }
         Yuva *sl[HKM];
         for (int m = 0; m < ncm; m++) {
             if (HK_DOG[m]) sl[m] = &HT[m][H & DM[m]];
@@ -2111,7 +2115,7 @@ HEP_SATIRICI int hk_calis_gx(int mode, uint64_t *seq, uint64_t n, const int NS, 
     }
     HKod K; memset(&K, 0, sizeof K);
     K.x2 = 0xffffffffu; K.b = (uint8_t *)malloc(HKB);
-    if (!K.b) { fprintf(stderr, "bellek yok\n"); exit(1); }
+    if (!K.b) { fprintf(stderr, "out of memory\n"); exit(1); }
     if (mode) for (int j = 0; j < 4; j++) K.xx = (K.xx << 8) | hk_gir(&K);
     uint64_t H = 0, rck = 0, kprev = 0, rprev = 0, rcw = 0;      /* rcw: son bazların ters-tümleyeni, en yeni baz en üstte */
     const int hsp = HSPW != 0, HW = hsp ? HSPW : HK_RK;          /* tohumun açıklığı */
@@ -2124,7 +2128,7 @@ HEP_SATIRICI int hk_calis_gx(int mode, uint64_t *seq, uint64_t n, const int NS, 
     int32_t ehat = 26214;                                        /* kodlama hatasının üstel ortalaması (0,4), Q16 */
     const uint64_t adim = n / 1000 + 1; uint64_t sonraki = adim;
     for (uint64_t i = 0; i < n; i++) {
-        if (i == sonraki) { ilerleme(i, n, mode ? "acma" : "sikistirma"); sonraki += adim; }
+        if (i == sonraki) { ilerleme(i, n, mode ? "decompressing" : "compressing"); sonraki += adim; }
         Yuva *sl[HKM];
         for (int m = 0; m < ncm; m++) {
             if (HK_DOG[m]) sl[m] = &HT[m][H & DM[m]];
@@ -2333,13 +2337,13 @@ typedef struct {
 } Metin;
 static Metin *metin_yeni(uint64_t ham) {          /* tablo boyu ham uzunluktan türetilir: açıcı aynısını kurar */
     Metin *m = (Metin *)calloc(1, sizeof *m);
-    if (!m) { fprintf(stderr, "bellek yok\n"); exit(1); }
+    if (!m) { fprintf(stderr, "out of memory\n"); exit(1); }
     m->bit = 10;
     while (m->bit < 22 && ((uint64_t)1 << m->bit) < ham * 2) m->bit++;
     for (int k = 0; k < MTO; k++) {
         size_t s = (size_t)1 << m->bit;
         m->p[k] = (uint16_t *)malloc(s * sizeof(uint16_t)); m->n[k] = (uint8_t *)calloc(s, 1);
-        if (!m->p[k] || !m->n[k]) { fprintf(stderr, "bellek yok\n"); exit(1); }
+        if (!m->p[k] || !m->n[k]) { fprintf(stderr, "out of memory\n"); exit(1); }
         for (size_t i = 0; i < s; i++) m->p[k][i] = 32768;
     }
     for (int c = 0; c < 256; c++) for (int j = 0; j <= MTO; j++) m->w[c][j] = 1 << 22;   /* 0,25 */
@@ -2419,7 +2423,7 @@ typedef struct {
     uint64_t T, R, n, istsay, satir, oz;
     int son_nl, cr0;
 } Ayr;
-static const char *AKAD[AKN] = {"basliklar", "duzen", "istisnalar", "maske"};
+static const char *AKAD[AKN] = {"headers", "layout", "exceptions", "mask"};
 
 typedef struct {                                   /* ayrıştırıcı durumu */
     Ayr *a; uint64_t *seq;
@@ -2476,7 +2480,7 @@ static int ayristir(FILE *f, Ayr *a, uint64_t *seq) {   /* 0: okuma hatası */
     Ays s; memset(&s, 0, sizeof s); s.a = a; s.seq = seq; s.satir_bas = 1;
     uint64_t oz = 0xcbf29ce484222325ULL;
     enum { BL = 1 << 20 }; unsigned char *buf = (unsigned char *)malloc(BL); size_t r;
-    if (!buf) { fprintf(stderr, "bellek yok\n"); exit(1); }
+    if (!buf) { fprintf(stderr, "out of memory\n"); exit(1); }
     while ((r = fread(buf, 1, BL, f)) > 0) {
         for (size_t j = 0; j < r; j++) {
             int c = buf[j];
@@ -2750,7 +2754,7 @@ static uint64_t boyut_coz(const char *s) {      /* "13.7G", "14000M", "512K", "1
                   case 'g': case 'G': v *= 1024; /* fallthrough */
                   case 'm': case 'M': v *= 1024; /* fallthrough */
                   case 'k': case 'K': v *= 1024; break; default: break; }
-    if (!(v > 0) || v > 1e18) { fprintf(stderr, "gecersiz boyut: %s\n", s); exit(1); }
+    if (!(v > 0) || v > 1e18) { fprintf(stderr, "invalid size: %s\n", s); exit(1); }
     return (uint64_t)v;
 }
 /* ayar ortam değişkenleri: yalnız sıkıştırırken okunur, sabit noktaya çevrilip dosyaya yazılır */
@@ -2770,9 +2774,9 @@ static int SINIR = 0;
 typedef struct { const char *ad; int rmax, s11, tavan, nn; } Aday;
 #define NADAY 3
 static const Aday ADAY[NADAY] = {
-    {"128 isaretci + duzeltici ag", 128, 32, 24, 1},      /* büyük ayar (0.14'ün -8'i) */
-    {"128 isaretci", 128, 32, 24, 0},
-    {"64 isaretci", 64, 16, 22, 0},                        /* -5'in ayarı */
+    {"128 pointers + correction network", 128, 32, 24, 1},      /* büyük ayar (0.14'ün -8'i) */
+    {"128 pointers", 128, 32, 24, 0},
+    {"64 pointers", 64, 16, 22, 0},                        /* -5'in ayarı */
 };
 static void aday_uygula(int c) { RMAX = ADAY[c].rmax; S11 = ADAY[c].s11; TAVAN = ADAY[c].tavan; NN = ADAY[c].nn; }
 static int IKIBIT = 0;                                    /* seviye 0: desen aramadan 2 bit paketleme */
@@ -2839,35 +2843,36 @@ static void ortam_oku(int *rm) {
     const char *s = getenv("DNACM_WINIT");
     if (s) {                                      /* log2(WINIT), Q16; tamsayı log2 ile */
         double w = atof(s);
-        if (!(w > 0 && w <= 1)) { fprintf(stderr, "DNACM_WINIT 0..1\n"); exit(1); }
+        if (!(w > 0 && w <= 1)) { fprintf(stderr, "DNACM_WINIT must be in 0..1\n"); exit(1); }
         LWINIT = lg2((uint64_t)(w * 1073741824.0 + 0.5)) - (30 << 16);
     }
 }
 
-static void kullanim(void) {
-    fprintf(stderr,
-        "VisionC " SURUM " - DNA kayipsiz sikistirici\n"
-        "  sikistir: visionc c [-0..-5] [-M butce] [-H n -K n -T n] [-S n] [-a cift:ATCG] [-i 0|1] [-q] girdi cikti.vc\n"
-        "  ac      : visionc d [-q] cikti.vc geri\n"
-        "  girdi: FASTA (cok kayitli, kucuk harf, N/IUPAC, CRLF dahil) ya da duz dizi; her bayt aynen geri gelir.\n"
-        "         DNA olmayan dosyalar (protein vb.) genel metin modeliyle sikistirilir.\n"
-        "  -0..-5  hiz/oran seviyesi (varsayilan -2): -0 desen aramadan 2 bit/baz (disk hizinda; N, maske, basliklar korunur),\n"
-        "          -1 hizli cekirdek, yalniz baglam modelleri; -2 varsayilan: hizli cekirdek + tekrar isaretcileri,\n"
-        "          -3 guclu hizli cekirdek (daha cok tekrar adayi, ikinci karistirici, olasilik duzeltme; kodlayan dizide kodon modeli),\n"
-        "          -4 ana model, -5 en iyi oran\n"
-        "  -M  bellek butcesi (or. 13.7G, 14000M, bayt; G ve M 1024 tabanli); tablo boyutlari buna gore secilir.\n"
-        "      Verilmezse dizi boyuna gore; 268 M bazdan buyuk dizide tablolar icin baz basina ~0,75 bayt (-5: ~3,9 bayt;\n"
-        "      butun insan genomunda ~10,5 GiB)\n"
-        "  -H/-K/-T  karma baglam / k=20 dizin / eslesme tablosu bit sayisi (varsayilan: dizi boyuna gore)\n"
-        "  -S  k=20 dizinine her n konumda bir yaz (varsayilan 1)\n");
-    exit(1);
+static void kullanim(int kod) {                  /* kod 0: --help (stdout); 1: yanlış kullanım (stderr) */
+    fprintf(kod ? stderr : stdout,
+        "VisionC " SURUM " - lossless DNA compressor\n"
+        "  compress  : visionc c [-0..-5] [-M budget] [-H n -K n -T n] [-S n] [-a pair:ATCG] [-i 0|1] [-q] input output.vc\n"
+        "  decompress: visionc d [-q] output.vc restored\n"
+        "  input: FASTA (multi-record, lowercase, N/IUPAC, CRLF) or a plain sequence; every byte comes back as it was.\n"
+        "         Files that are not DNA (protein, text, RNA written with U) go through a general text model.\n"
+        "  -0..-5  speed/ratio level (default -2): -0 2 bits per base without pattern search (disk speed; N, mask, headers kept),\n"
+        "          -1 fast core, context models only; -2 default: fast core + repeat pointers,\n"
+        "          -3 strong fast core (more repeat candidates, a second mixer, probability refinement; codon model in coding\n"
+        "          sequence), -4 main model, -5 best ratio\n"
+        "  -M  memory budget (e.g. 13.7G, 14000M, or bytes; G and M are binary units); table sizes are chosen to fit it.\n"
+        "      Without it they follow the sequence length (whole human genome: -2 0.8 GiB, -4 2.9 GiB, -5 10.5 GiB)\n"
+        "  -H/-K/-T  bits of the context tables / k=20 index / match table (default: by sequence length)\n"
+        "  -S  write every n-th position to the k=20 index (default 1)\n"
+        "  -q  quiet: a single RESULT line\n"
+        "  --help, --version\n");
+    exit(kod);
 }
 
 static int gecici_bitir(const char *gec, const char *cik) {   /* geçici dosyayı hedefin yerine koy */
 #ifdef _WIN32
     remove(cik);
 #endif
-    if (rename(gec, cik)) { fprintf(stderr, "yeniden adlandirilamadi: %s\n", cik); remove(gec); return 0; }
+    if (rename(gec, cik)) { fprintf(stderr, "cannot rename to: %s\n", cik); remove(gec); return 0; }
     return 1;
 }
 
@@ -2909,35 +2914,36 @@ static void sev4_buyuk(uint64_t n) {
 }
 static int sikistir(const char *gir, const char *cik, const char *agac, int ir, uint64_t B, int elle) {
     int rm = 1;
-    if (!build_tree(agac)) { fprintf(stderr, "agac hatali: %s (or. cift:ATCG, zincir:TACG)\n", agac); return 1; }
-    if (ir != 0 && ir != 1) { fprintf(stderr, "-i 0 ya da 1\n"); return 1; }
+    if (!build_tree(agac)) { fprintf(stderr, "invalid symbol tree (e.g. pair:ATCG, chain:TACG)\n"); return 1; }
+    if (ir != 0 && ir != 1) { fprintf(stderr, "-i must be 0 or 1\n"); return 1; }
     seviye_uygula(SEVIYE, &rm);
     if (IR_SEV >= 0 && ir == 1 && !IR_ELLE) ir = IR_SEV;
     ortam_oku(&rm);
-    if (rm != 0 && rm != 1) { fprintf(stderr, "DNACM_RM 0 ya da 1\n"); return 1; }
-    if (!ayar_gecerli()) { fprintf(stderr, "gecersiz ayar (tablo boyutu ya da DNACM_* degiskeni)\n"); return 1; }   /* bellek ayırmadan önce */
+    if (rm != 0 && rm != 1) { fprintf(stderr, "DNACM_RM must be 0 or 1\n"); return 1; }
+    if (!ayar_gecerli()) { fprintf(stderr, "invalid setting (table size or DNACM_* variable)\n"); return 1; }   /* bellek ayırmadan önce */
     RK_TEMEL = RK; R1B_TEMEL = R1B;
     if (getenv("DNACM_PLAN_N") && !HIZLI && !IKIBIT) {     /* geliştirme: verilen baz sayısı (ve -M) için seçilecek boyutlar (dosya okunmaz) */
         const uint64_t pn = strtoull(getenv("DNACM_PLAN_N"), NULL, 10);
         sev4_buyuk(pn);
         boyut_sec(pn, rm, B, elle);
-        fprintf(stderr, "plan: n=%llu butce=%.2f GB -> H=%d K=%d T=%d R=%d, tohum k=%d x %d yuva | %.2f GB\n", (unsigned long long)pn, B / 1e9,
+        fprintf(stderr, "plan: n=%llu budget=%.2f GB -> H=%d K=%d T=%d R=%d, seed k=%d x %d slots | %.2f GB\n", (unsigned long long)pn, B / 1e9,
                 HBH, K2B, MTB, R1B, RK, S11, plan_bayt(pn, rm, HBH, K2B, MTB, R1B) / 1e9);
         return 0;
     }
-    FILE *f = fopen(gir, "rb"); if (!f) { fprintf(stderr, "dosya yok: %s\n", gir); return 1; }
-    if (fseeko(f, 0, SEEK_END)) { fprintf(stderr, "okuma hatasi\n"); return 1; }
+    FILE *f = fopen(gir, "rb"); if (!f) { fprintf(stderr, "cannot open: %s\n", gir); return 1; }
+    if (fseeko(f, 0, SEEK_END)) { fprintf(stderr, "read error\n"); return 1; }
     int64_t fl = (int64_t)ftello(f); rewind(f);
-    if (fl < 0) { fprintf(stderr, "okuma hatasi\n"); return 1; }
+    if (fl < 0) { fprintf(stderr, "read error\n"); return 1; }
     uint64_t boy = (uint64_t)fl;
-    if (boy >= 0xFFFFFFF0ULL) { fprintf(stderr, "dosya cok buyuk (en fazla ~4,29 GB)\n"); return 1; }
+    if (fl == INT64_MAX) { fprintf(stderr, "not a regular file: %s\n", gir); return 1; }      /* klasör (Linux) */
+    if (boy >= 0xFFFFFFF0ULL) { fprintf(stderr, "file too large (at most ~4.29 GB)\n"); return 1; }
     uint64_t *seq = (uint64_t *)buyuk(DZ_BAYT(boy));
     Ayr a; memset(&a, 0, sizeof a);
-    if (!ayristir(f, &a, seq)) { fprintf(stderr, "okuma hatasi\n"); return 1; }
+    if (!ayristir(f, &a, seq)) { fprintf(stderr, "read error\n"); return 1; }
     int kip = boy && (a.n < boy / 4 || a.istsay > a.n / 16 + 64);   /* DNA değil: ham kip */
     Tampon h; memset(&h, 0, sizeof h);
     tb_ekle(&h, (const uint8_t *)"VSC7", 4); tb_bayt(&h, 6); tb_bayt(&h, kip); tb_vu(&h, boy); p64t(&h, a.oz);
-    fo = fopen(cik, "wb"); if (!fo) { fprintf(stderr, "yazilamadi: %s\n", cik); return 1; }
+    fo = fopen(cik, "wb"); if (!fo) { fprintf(stderr, "cannot write: %s\n", cik); return 1; }
     setvbuf(fo, NULL, _IOFBF, 1 << 20);
     uint64_t n = a.n;
     if (kip) {                                     /* ham: dosyanın tamamı metin modeliyle */
@@ -2949,7 +2955,7 @@ static int sikistir(const char *gir, const char *cik, const char *agac, int ir, 
             Metin *m = metin_yeni(boy);
             OB = NULL; kod_bas();
             enum { BL = 1 << 20 }; unsigned char *buf = (unsigned char *)malloc(BL); size_t r;
-            if (!buf) { fprintf(stderr, "bellek yok\n"); return 1; }
+            if (!buf) { fprintf(stderr, "out of memory\n"); return 1; }
             while ((r = fread(buf, 1, BL, f)) > 0) for (size_t j = 0; j < r; j++) metin_kodla(m, buf[j]);
             free(buf); kod_bitir(); metin_sil(m);
         }
@@ -2960,7 +2966,7 @@ static int sikistir(const char *gir, const char *cik, const char *agac, int ir, 
         fwrite(h.b, 1, h.n, fo);
         for (int k = 0; k < AKN; k++) { if (a.ak[k].n) fwrite(a.ak[k].b, 1, a.ak[k].n, fo); tb_bosalt(&a.ak[k]); }
         enum { PB = 1 << 20 }; uint8_t *pb = (uint8_t *)malloc(PB);
-        if (!pb) { fprintf(stderr, "bellek yok\n"); return 1; }
+        if (!pb) { fprintf(stderr, "out of memory\n"); return 1; }
         for (uint64_t i = 0; i < n;) {             /* 4 baz -> 1 bayt, ilk baz en üst bitlerde */
             size_t m = 0;
             for (; m < PB && i + 4 <= n; m++, i += 4)
@@ -2988,8 +2994,8 @@ static int sikistir(const char *gir, const char *cik, const char *agac, int ir, 
         }
         const uint64_t plan = hk_gecerli(n) ? hk_plan(n) : 0;
         if (!plan || (B && plan > B)) {
-            if (!plan) fprintf(stderr, "gecersiz ayar (DNACM_H* degiskeni; tablo bitleri dizi boyuna gore sinirli)\n");
-            else fprintf(stderr, "butce yetmez: en az %.2f GB gerekli\n", plan / 1e9);
+            if (!plan) fprintf(stderr, "invalid setting (DNACM_H* variable; table bits are limited by the sequence length)\n");
+            else fprintf(stderr, "budget too small: at least %.2f GB needed\n", plan / 1e9);
             fclose(f); fclose(fo); remove(cik); temizle(seq); tb_bosalt(&h); for (int k = 0; k < AKN; k++) tb_bosalt(&a.ak[k]);
             return 1;
         }
@@ -3000,20 +3006,20 @@ static int sikistir(const char *gir, const char *cik, const char *agac, int ir, 
         for (int k = 0; k < AKN; k++) {
             akis_sikistir(&a.ak[k], &sik[k]);
             tb_vu(&h, a.ak[k].n); if (a.ak[k].n) tb_vu(&h, sik[k].n);
-            if (!SESSIZ && a.ak[k].n) fprintf(stderr, "  akis %-10s %10llu -> %8llu bayt\n", AKAD[k], (unsigned long long)a.ak[k].n, (unsigned long long)sik[k].n);
+            if (!SESSIZ && a.ak[k].n) fprintf(stderr, "  stream %-10s %10llu -> %8llu bytes\n", AKAD[k], (unsigned long long)a.ak[k].n, (unsigned long long)sik[k].n);
         }
         fwrite(h.b, 1, h.n, fo);
         for (int k = 0; k < AKN; k++) { if (sik[k].n) fwrite(sik[k].b, 1, sik[k].n, fo); tb_bosalt(&sik[k]); tb_bosalt(&a.ak[k]); }
         if (!SESSIZ) {
             char ad[96]; hk_ad(ad, sizeof ad);
-            fprintf(stderr, "VisionC %s | %llu bayt, %llu baz | hizli cekirdek: %s | plan %.2f GB\n", SURUM,
+            fprintf(stderr, "VisionC %s | %llu bytes, %llu bases | fast core: %s | plan %.2f GB\n", SURUM,
                     (unsigned long long)boy, (unsigned long long)n, ad, plan / 1e9);
         }
         HK_ZBAS();
         hk_kur(n);
-        HK_ZBIT("tablolar");
-        if (!(HK_GUCLU ? hk_calis_g(0, seq, n) : hk_calis(0, seq, n))) { fprintf(stderr, "yazma hatasi\n"); return 1; }
-        HK_ZBIT("cekirdek");
+        HK_ZBIT("tables");
+        if (!(HK_GUCLU ? hk_calis_g(0, seq, n) : hk_calis(0, seq, n))) { fprintf(stderr, "write error\n"); return 1; }
+        HK_ZBIT("core");
         hk_temizle();
     } else {
         Tampon enk; memset(&enk, 0, sizeof enk); int enk_var = 0;   /* sınır seviyesi: kazanan denemenin akışı (bütün diziyi kapsadıysa) */
@@ -3034,12 +3040,12 @@ static int sikistir(const char *gir, const char *cik, const char *agac, int ir, 
                   model_turu(agac, ird, rm, n, &vars_, &ag_);
                   if (!vars_) { model_alan_yaz(&al, agac, ird, rm); top += al.n; }
                   tb_bosalt(&al); }
-                if (!SESSIZ) fprintf(stderr, "  sinir denemesi %d/%d: %-28s%-6s %10llu bayt (%llu baz)\n", c + 1, NADAY + 1, ADAY[c < NADAY ? c : eni].ad,
+                if (!SESSIZ) fprintf(stderr, "  trial %d/%d: %-28s%-6s %10llu bytes (%llu bases)\n", c + 1, NADAY + 1, ADAY[c < NADAY ? c : eni].ad,
                                      ird ? "" : ", -i 0", (unsigned long long)top, (unsigned long long)nd);
                 if (eni < 0 || top < enb) { if (c < NADAY) eni = c; enir = ird; enb = top; Tampon g = enk; enk = t; t = g; }
                 tb_bosalt(&t);
             }
-            if (eni < 0) { fprintf(stderr, "gecersiz ayar (tablo boyutu ya da DNACM_* degiskeni)\n"); tb_bosalt(&enk); eni = 0; }
+            if (eni < 0) { fprintf(stderr, "invalid setting (table size or DNACM_* variable)\n"); tb_bosalt(&enk); eni = 0; }
             aday_uygula(eni); ir = enir;
             enk_var = nd == n && enk.n > 0;
             if (!enk_var) tb_bosalt(&enk);
@@ -3051,7 +3057,7 @@ static int sikistir(const char *gir, const char *cik, const char *agac, int ir, 
         else if (SP_OTO) { const int kd = kodon_donemli(seq, n); SPW = kd ? SP_KODON_W : SP_GENEL_W; SPM = kd ? SP_KODON_M : SP_GENEL_M; }
         boyut_sec(n, rm, B, elle);
         if (!ayar_gecerli()) {
-            fprintf(stderr, "gecersiz ayar (tablo boyutu ya da DNACM_* degiskeni)\n");
+            fprintf(stderr, "invalid setting (table size or DNACM_* variable)\n");
             fclose(f); fclose(fo); remove(cik); temizle(seq); tb_bosalt(&h); tb_bosalt(&enk); for (int k = 0; k < AKN; k++) tb_bosalt(&a.ak[k]);
             return 1;
         }
@@ -3071,17 +3077,17 @@ static int sikistir(const char *gir, const char *cik, const char *agac, int ir, 
         for (int k = 0; k < AKN; k++) {
             akis_sikistir(&a.ak[k], &sik[k]);
             tb_vu(&h, a.ak[k].n); if (a.ak[k].n) tb_vu(&h, sik[k].n);
-            if (!SESSIZ && a.ak[k].n) fprintf(stderr, "  akis %-10s %10llu -> %8llu bayt\n", AKAD[k], (unsigned long long)a.ak[k].n, (unsigned long long)sik[k].n);
+            if (!SESSIZ && a.ak[k].n) fprintf(stderr, "  stream %-10s %10llu -> %8llu bytes\n", AKAD[k], (unsigned long long)a.ak[k].n, (unsigned long long)sik[k].n);
         }
         fwrite(h.b, 1, h.n, fo);
         for (int k = 0; k < AKN; k++) { if (sik[k].n) fwrite(sik[k].b, 1, sik[k].n, fo); tb_bosalt(&sik[k]); tb_bosalt(&a.ak[k]); }
         if (n) {
             uint64_t plan = plan_bayt(n, rm, HBH, K2B, MTB, R1B);
-            if (B && plan > B) fprintf(stderr, "uyari: secilen boyutlar butceyi asiyor (%.2f GB > %.2f GB)\n", plan / 1e9, B / 1e9);
+            if (B && plan > B) fprintf(stderr, "warning: the chosen sizes exceed the budget (%.2f GB > %.2f GB)\n", plan / 1e9, B / 1e9);
             if (!SESSIZ) {
-                fprintf(stderr, "VisionC %s | %llu bayt, %llu baz | tablolar: H=%d K=%d T=%d R=%d S=%d, tohum k=%d x %d yuva | plan %.2f GB", SURUM,
+                fprintf(stderr, "VisionC %s | %llu bytes, %llu bases | tables: H=%d K=%d T=%d R=%d S=%d, seed k=%d x %d slots | plan %.2f GB", SURUM,
                         (unsigned long long)boy, (unsigned long long)n, HBH, K2B, MTB, R1B, K2S, RK, S11, plan / 1e9);
-                if (B) fprintf(stderr, " | butce %.2f GB", B / 1e9);
+                if (B) fprintf(stderr, " | budget %.2f GB", B / 1e9);
                 fprintf(stderr, "\n");
             }
             if (enk_var) { fwrite(enk.b, 1, enk.n, fo); tb_bosalt(&enk); }   /* sınır seviyesi: kazanan deneme zaten bütün dizi */
@@ -3093,35 +3099,35 @@ static int sikistir(const char *gir, const char *cik, const char *agac, int ir, 
             }
         }
     }
-    if (fflush(fo) || ferror(fo)) { fprintf(stderr, "yazma hatasi\n"); return 1; }
+    if (fflush(fo) || ferror(fo)) { fprintf(stderr, "write error\n"); return 1; }
     int64_t szl = (int64_t)ftello(fo);
-    if (fclose(fo) || szl < 0) { fprintf(stderr, "yazma hatasi\n"); return 1; }
+    if (fclose(fo) || szl < 0) { fprintf(stderr, "write error\n"); return 1; }
     if (kip == 1 && (IKIBIT || (uint64_t)szl > h.n + boy)) {   /* sıkışmadı (ya da seviye 0): olduğu gibi sakla (kip 2) */
         kip = 2; h.b[5] = 2;
-        fo = fopen(cik, "wb"); if (!fo) { fprintf(stderr, "yazilamadi: %s\n", cik); return 1; }
+        fo = fopen(cik, "wb"); if (!fo) { fprintf(stderr, "cannot write: %s\n", cik); return 1; }
         fwrite(h.b, 1, h.n, fo); rewind(f);
         enum { BL = 1 << 20 }; unsigned char *buf = (unsigned char *)malloc(BL); size_t r;
-        if (!buf) { fprintf(stderr, "bellek yok\n"); return 1; }
+        if (!buf) { fprintf(stderr, "out of memory\n"); return 1; }
         while ((r = fread(buf, 1, BL, f)) > 0) fwrite(buf, 1, r, fo);
         free(buf);
-        if (fflush(fo) || ferror(fo)) { fprintf(stderr, "yazma hatasi\n"); return 1; }
+        if (fflush(fo) || ferror(fo)) { fprintf(stderr, "write error\n"); return 1; }
         szl = (int64_t)ftello(fo);
-        if (fclose(fo) || szl < 0) { fprintf(stderr, "yazma hatasi\n"); return 1; }
+        if (fclose(fo) || szl < 0) { fprintf(stderr, "write error\n"); return 1; }
     }
     fclose(f);
     tb_bosalt(&h);
     temizle(seq);
     double t = simdi() - T0; long kb = tepe_kb();
-    printf("SONUC mod=c surum=%s kip=%s boy=%llu n=%llu bayt=%llu bpb=%.6f sure_s=%.1f tepe_MB=%.1f H=%d K=%d T=%d S=%d\n", SURUM,
-           kip == 2 ? "sakla" : kip ? "ham" : IKIBIT ? "2bit" : HIZLI && n ? "hizli" : "dna", (unsigned long long)boy, (unsigned long long)n, (unsigned long long)szl,
+    printf("RESULT mode=c version=%s core=%s size=%llu bases=%llu bytes=%llu bpb=%.6f seconds=%.1f peak_MB=%.1f H=%d K=%d T=%d S=%d\n", SURUM,
+           kip == 2 ? "store" : kip ? "text" : IKIBIT ? "2bit" : HIZLI && n ? "fast" : "main", (unsigned long long)boy, (unsigned long long)n, (unsigned long long)szl,
            n ? 8.0 * (double)szl / (double)n : 0.0, t, kb / 1024.0, HBH, K2B, MTB, K2S);
     return 0;
 }
 
 static int ac(const char *gir, const char *cik) {
-    fi = fopen(gir, "rb"); if (!fi) { fprintf(stderr, "dosya yok: %s\n", gir); return 1; }
+    fi = fopen(gir, "rb"); if (!fi) { fprintf(stderr, "cannot open: %s\n", gir); return 1; }
     setvbuf(fi, NULL, _IOFBF, 1 << 20);
-    if (fseeko(fi, 0, SEEK_END)) { fprintf(stderr, "okuma hatasi\n"); return 1; }
+    if (fseeko(fi, 0, SEEK_END)) { fprintf(stderr, "read error\n"); return 1; }
     int64_t fsz = (int64_t)ftello(fi); rewind(fi);
     uint8_t hb[512]; size_t hn = fread(hb, 1, sizeof hb, fi);
     Okur o = {hb, hn, 0, 0};
@@ -3131,7 +3137,7 @@ static int ac(const char *gir, const char *cik) {
     int ikibit = 0, hizli = 0;
     int iyi = hn >= 6 && !memcmp(hb, "VSC7", 4) && hb[5] <= 2 && (hb[4] == 6 || (!hb[5] && (hb[4] == 3 || hb[4] == 4 || hb[4] == 7)));
     if (!iyi && hn >= 6 && !memcmp(hb, "VSC7", 4) && hb[4] <= 5) {
-        fprintf(stderr, "bu dosya VisionC'nin eski bir gelistirme surumuyle yazilmis (bicim %d); bu surum acmaz\n", hb[4]);
+        fprintf(stderr, "this file was written by an early development version of VisionC (format %d); this version cannot open it\n", hb[4]);
         fclose(fi); return 1;
     }
     const int alt = iyi ? hb[4] : 0;
@@ -3185,14 +3191,14 @@ static int ac(const char *gir, const char *cik) {
             iyi = !o.hata && ahn[k] <= 4 * boy + 64 && asn[k] <= (uint64_t)fsz && (!ikibit || asn[k] == ahn[k]);
         }
     }
-    if (!iyi || o.hata) { fprintf(stderr, "bozuk ya da farkli surum dosya\n"); fclose(fi); return 1; }
+    if (!iyi || o.hata) { fprintf(stderr, "not a VisionC file, or damaged, or written by a newer version\n"); fclose(fi); return 1; }
     size_t gecici_uz = strlen(cik) + 8; char *gec = (char *)malloc(gecici_uz);
-    if (!gec) { fprintf(stderr, "bellek yok\n"); return 1; }
+    if (!gec) { fprintf(stderr, "out of memory\n"); return 1; }
     snprintf(gec, gecici_uz, "%s.vctmp", cik);
     Yazici y; memset(&y, 0, sizeof y); y.oz = 0xcbf29ce484222325ULL;
     y.b = (uint8_t *)malloc(1 << 20);
     y.f = fopen(gec, "wb");
-    if (!y.b || !y.f) { fprintf(stderr, "yazilamadi: %s\n", gec); return 1; }
+    if (!y.b || !y.f) { fprintf(stderr, "cannot write: %s\n", gec); return 1; }
     uint64_t *seq = NULL;
     int tamam = 1;
     if (kip == 2) {                                /* olduğu gibi saklanmış */
@@ -3213,7 +3219,7 @@ static int ac(const char *gir, const char *cik) {
         for (int k = 0; k < AKN && tamam; k++) {
             if (!ahn[k]) continue;
             uint8_t *sb = (uint8_t *)malloc(asn[k] ? asn[k] : 1);
-            if (!sb) { fprintf(stderr, "bellek yok\n"); return 1; }
+            if (!sb) { fprintf(stderr, "out of memory\n"); return 1; }
             if (fread(sb, 1, asn[k], fi) != asn[k]) tamam = 0;
             else if (ikibit) tb_ekle(&a.ak[k], sb, asn[k]);
             else if (!akis_ac(sb, asn[k], ahn[k], &a.ak[k])) tamam = 0;
@@ -3224,7 +3230,7 @@ static int ac(const char *gir, const char *cik) {
             int64_t yer = (int64_t)ftello(fi);
             if (yer < 0 || (uint64_t)(fsz - yer) != pn) tamam = 0;
             enum { PB = 1 << 20 }; uint8_t *pb = tamam ? (uint8_t *)malloc(PB) : NULL;
-            if (tamam && !pb) { fprintf(stderr, "bellek yok\n"); return 1; }
+            if (tamam && !pb) { fprintf(stderr, "out of memory\n"); return 1; }
             if (tamam) seq = (uint64_t *)buyuk(DZ_BAYT(n));
             for (uint64_t i = 0, kalan = pn; tamam && kalan;) {
                 size_t m = kalan < PB ? (size_t)kalan : PB;
@@ -3245,18 +3251,18 @@ static int ac(const char *gir, const char *cik) {
         } else if (tamam && n && hizli) {
             if (!SESSIZ) {
                 char ad[96]; hk_ad(ad, sizeof ad);
-                fprintf(stderr, "VisionC %s | acma | %llu bayt, %llu baz | hizli cekirdek: %s | plan %.2f GB\n", SURUM,
+                fprintf(stderr, "VisionC %s | decompress | %llu bytes, %llu bases | fast core: %s | plan %.2f GB\n", SURUM,
                         (unsigned long long)boy, (unsigned long long)n, ad, hk_plan(n) / 1e9);
             }
             HK_ZBAS();
             seq = (uint64_t *)buyuk(DZ_BAYT(n));
             hk_kur(n);
-            HK_ZBIT("tablolar");
+            HK_ZBIT("tables");
             if (HK_GUCLU) hk_calis_g(1, seq, n); else hk_calis(1, seq, n);
-            HK_ZBIT("cekirdek");
+            HK_ZBIT("core");
             hk_temizle();
         } else if (tamam && n) {
-            if (!SESSIZ) fprintf(stderr, "VisionC %s | acma | %llu bayt, %llu baz | H=%d K=%d T=%d R=%d S=%d | plan %.2f GB\n", SURUM,
+            if (!SESSIZ) fprintf(stderr, "VisionC %s | decompress | %llu bytes, %llu bases | H=%d K=%d T=%d R=%d S=%d | plan %.2f GB\n", SURUM,
                                  (unsigned long long)boy, (unsigned long long)n, HBH, K2B, MTB, R1B, K2S, plan_bayt(n, rm, HBH, K2B, MTB, R1B) / 1e9);
             seq = (uint64_t *)buyuk(DZ_BAYT(n));
             init(rm);
@@ -3273,22 +3279,24 @@ static int ac(const char *gir, const char *cik) {
     temizle(seq);
     if (!tamam || yhata || y.top != boy || y.oz != oz) {
         remove(gec); free(gec);
-        if (yhata) { fprintf(stderr, "yazma hatasi\n"); return 1; }
-        fprintf(stderr, "DOGRULAMA HATASI: dosya bozuk (acilan icerik ozetle tutmuyor); cikti yazilmadi\n");
+        if (yhata) { fprintf(stderr, "write error\n"); return 1; }
+        fprintf(stderr, "CHECKSUM ERROR: the file is damaged (its content does not match the stored checksum); no output written\n");
         return 2;
     }
     if (!gecici_bitir(gec, cik)) { free(gec); return 1; }
     free(gec);
     double t = simdi() - T0; long kb = tepe_kb();
-    printf("SONUC mod=d surum=%s kip=%s boy=%llu n=%llu sure_s=%.1f tepe_MB=%.1f ozet=tamam\n", SURUM, kip == 2 ? "sakla" : kip ? "ham" : ikibit ? "2bit" : hizli ? "hizli" : "dna",
+    printf("RESULT mode=d version=%s core=%s size=%llu bases=%llu seconds=%.1f peak_MB=%.1f checksum=ok\n", SURUM, kip == 2 ? "store" : kip ? "text" : ikibit ? "2bit" : hizli ? "fast" : "main",
            (unsigned long long)boy, (unsigned long long)n, t, kb / 1024.0);
     return 0;
 }
 
 int main(int argc, char **argv) {
-    if (argc < 2) kullanim();
+    if (argc < 2) kullanim(1);
+    if (!strcmp(argv[1], "--help") || !strcmp(argv[1], "-h")) kullanim(0);
+    if (!strcmp(argv[1], "--version")) { printf("VisionC " SURUM "\n"); return 0; }
     char mod = argv[1][0];
-    const char *agac = VAR_AGAC;
+    const char *agac = VAR_AGAC; char agacb[24];
     int ir = 1, a = 2, elle = 0;
     uint64_t B = 0;
     while (a < argc && argv[a][0] == '-' && argv[a][1]) {
@@ -3296,10 +3304,10 @@ int main(int argc, char **argv) {
         if (o == 'q') { SESSIZ = 1; a++; continue; }
         if (o >= '0' && o <= '9' && !argv[a][2]) {
             SEVIYE = o - '0'; a++;
-            if (SEVIYE >= NSEV) { fprintf(stderr, "seviye 0..%d olabilir (en iyi oran -%d)\n", NSEV - 1, NSEV - 1); exit(1); }
+            if (SEVIYE >= NSEV) { fprintf(stderr, "the level must be 0..%d (best ratio: -%d)\n", NSEV - 1, NSEV - 1); exit(1); }
             continue;
         }
-        if (a + 1 >= argc) kullanim();
+        if (a + 1 >= argc) kullanim(1);
         const char *v = argv[a + 1];
         switch (o) {
             case 'M': B = boyut_coz(v); break;
@@ -3307,13 +3315,17 @@ int main(int argc, char **argv) {
             case 'K': K2B = atoi(v); elle = 1; break;
             case 'T': MTB = atoi(v); elle = 1; break;
             case 'S': K2S = atoi(v); break;
-            case 'a': agac = v; break;
+            case 'a':                                /* pair: / chain: = eski yazımla cift: / zincir: */
+                if (!strncmp(v, "pair:", 5) || !strncmp(v, "chain:", 6)) {
+                    snprintf(agacb, sizeof agacb, "%s%.8s", v[0] == 'p' ? "cift" : "zincir", strchr(v, ':')); agac = agacb;
+                } else agac = v;
+                break;
             case 'i': ir = atoi(v); IR_ELLE = 1; break;
-            default: kullanim();
+            default: kullanim(1);
         }
         a += 2;
     }
-    if (argc - a != 2 || (mod != 'c' && mod != 'd') || argv[1][1]) kullanim();
+    if (argc - a != 2 || (mod != 'c' && mod != 'd') || argv[1][1]) kullanim(1);
     T0 = simdi();
     tablo_init();
     return mod == 'c' ? sikistir(argv[a], argv[a + 1], agac, ir, B, elle) : ac(argv[a], argv[a + 1]);

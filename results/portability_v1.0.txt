@@ -1,17 +1,15 @@
-# VisionC 0.21 tasinabilirlik matrisi — 2026-12-27
-# kaynak: src/visionc.c 0.21 sha256 dc55daaabbdf4d1f (0.20 + uzun dizide baglam tablolarini onceden isteme sirasi: dosyalar ayni)
+# VisionC 1.0 tasinabilirlik matrisi — 2026-12-30
+# kaynak: src/visionc.c 1.0 sha256 2c8b5dd3ecfe0e8f (0.21 + Ingilizce iletiler, --help, --version; sikistirma ve acma kodu ayni)
 # komut: python3 src/test/make_inputs.py /tmp/g data && src/test/portability.sh src/visionc.c /tmp/g
 #   (iki parca kosuldu: yerli varyantlar ve capraz varyantlar; ikisinin gcc_O2 dosyalari ayni)
 # 192 dosya: 12 girdi x 5 ayar (-5, -0, -1, -2, -3) + 44 ayar kumesi x 3 girdi.
-# Surumler arasi: 0.21'in gcc_O2 ciktilari = 0.18'in gcc_O2 ciktilari, 192 dosya, 0 farkli.
+# Surumler arasi: 1.0'in gcc_O2 ciktilari = 0.21'in gcc_O2 ciktilari, 192 dosya, 0 farkli.
+# Gercek veri, 1.0 ile 0.21 (gcc -O3 -march=native): 13 veri x 6 seviye (15 K-38 M baz), 78 dosya ayni; 1.0 hepsini acti, ozgun diziyle ayni.
+# Eski surumler: 0.16, 0.17, 0.18, 0.19, 0.20 ve 0.21'in yazdigi 504 dosyanin (14 girdi x 6 seviye x 6 surum) hepsini 1.0 acti.
 # Bulanik test (300 gidis-donus, 600 bozuk dosya; tohum 7): hata 0.
-# Varsayilan yol (>= 2^20 baz: H. influenzae -5/-4/-3/-2, E. coli -4/-5, insan chr21 5 M -4/-5/-2/-3): yerli varyantlar
-#   68 esit, 0 farkli; acma 34 dogru. Capraz (arm64, s390x, i686, armhf; qemu; H. influenzae -5/-4/-2, E. coli -4,
-#   chr21 5 M -5/-2): 24 esit, 0 farkli; acma 24 dogru.
-# AVX2 yolu (gcc -O3 -march=native) ile duz C yolu (gcc -O2; -DVC_SKALER) ayni dosyalari yazar: 54 gercek veri/ayar (4,6 M-40 M baz dahil);
-#   seviye 0-3: 74 veri/ayar (16 veri x 4 seviye + ozel ayarlar), iki derlemede. Bu dosyalar 0.18'inkilerle ayni.
-# Butun genomun tablo boylariyla genomun ilk 40 M bazi, -4 ve -5: 0.18 ile ayni dosya; acildi, ozgun diziyle ayni.
-# Butun insan genomu (T2T-CHM13 v2.0, 3.117.292.120 baz), -4: 0.20 ile kosuldu (538.445.646 bayt; acildi, ozgun diziyle ayni); 0.21 ile kosulmadi.
+# Varsayilan yol (>= 2^20 baz, H. influenzae): yerli 7 varyant x -5/-4/-3/-2: 28 esit, 0 farkli; acma 28 dogru.
+#   Capraz (arm64, s390x, i686, armhf; qemu) x -4/-3/-2: 12 esit, 0 farkli; acma 12 dogru.
+# Butun insan genomu 1.0 ile kosulmadi; 0.21 ile alti seviyede kosuldu ve acildi (results/level_table_v021.txt).
 
 varyant                      sikistirma=referans    referansi acma        
 gcc_O0                       192 esit, 0 farkli     192 dogru, 0 yanlis   

@@ -1,6 +1,9 @@
-# VisionC file format VSC7 (1.0 candidate)
+# VisionC file format VSC7 (version 1.0)
 
-**English** · [Türkçe](#visionc-dosya-biçimi-vsc7-10-adayı)
+**English** · [Türkçe](#visionc-dosya-biçimi-vsc7-sürüm-10)
+
+**Stability.** Since VisionC 1.0 (30 December 2026) this format is fixed: every later version opens the files written by 1.0. A new
+coder gets a new format number; the meaning of the numbers and fields below does not change. Files of 0.16–0.21 open as well.
 
 All numbers are little-endian. `vu` = unsigned LEB128 (7 bits per byte, low bits first, at most 10 bytes).
 `zz` = the zigzag `vu` of a signed integer (0, −1, 1, −2 … → 0, 1, 2, 3 …).
@@ -20,7 +23,7 @@ All numbers are little-endian. `vu` = unsigned LEB128 (7 bits per byte, low bits
 7 = main model + verified candidates (since 0.17, in the levels of the main model when n ≥ 2^20 bases; shorter sequences are
 written in format 6 and the file is identical to 0.16's). 0, 1, 2 and 5 were used in development versions; the decoder rejects
 them and they will not be reused. The 0.18 decoder opens every file of 0.16 and 0.17; 0.16 does not know format 7 or ids 3 and 4
-of format 4, and 0.17 does not know ids 5 and 6 of format 4 (from 0.18, level 3). 0.19, 0.20 and 0.21 use the same format and differ
+of format 4, and 0.17 does not know ids 5 and 6 of format 4 (from 0.18, level 3). 0.19 to 1.0 use the same format and differ
 from 0.18 in speed and memory; the only files that changed are those of `-4` on sequences longer than 2^28 bases (since 0.20: other
 settings there; they are in the header, so 0.17 and later open these files).
 
@@ -281,9 +284,12 @@ bytes as 0).
 
 ---
 
-# VisionC dosya biçimi VSC7 (1.0 adayı)
+# VisionC dosya biçimi VSC7 (sürüm 1.0)
 
-[English](#visionc-file-format-vsc7-10-candidate) · **Türkçe**
+[English](#visionc-file-format-vsc7-version-10) · **Türkçe**
+
+**Kalıcılık.** VisionC 1.0'dan (30 Aralık 2026) beri bu biçim sabittir: sonraki her sürüm 1.0'ın yazdığı dosyaları açar. Yeni bir
+kodlayıcı yeni bir biçim numarası alır; aşağıdaki numaraların ve alanların anlamı değişmez. 0.16–0.21'in dosyaları da açılır.
 
 Bütün sayılar küçük-endian. `vu` = işaretsiz LEB128 (7 bit/bayt, düşük bitler önce, en çok 10 bayt).
 `zz` = işaretli tamsayının zigzag'li `vu`'su (0, −1, 1, −2 … → 0, 1, 2, 3 …).
@@ -302,8 +308,8 @@ Bütün sayılar küçük-endian. `vu` = işaretsiz LEB128 (7 bit/bayt, düşük
 model (seviye 4 ve 5; 0.17'nin kaldırılan 3'ü de), metin kipi (kip 1), sakla kipi (kip 2) ve baz içermeyen dosya; 7 = ana model + doğrulamalı aday (0.17'den
 beri ana modelin seviyelerinde, n ≥ 2^20 bazda; daha kısa dizide biçim 6 yazılır ve dosya 0.16'nınkiyle aynıdır). 0, 1, 2 ve 5 geliştirme
 sürümlerinde kullanıldı; açıcı bunları reddeder ve ileride yeniden kullanılmazlar. 0.18'in açıcısı 0.16 ve 0.17'nin bütün dosyalarını
-açar; 0.16 biçim 7'yi ve biçim 4'ün kimlik 3 ve 4'ünü, 0.17 biçim 4'ün kimlik 5 ve 6'sını (0.18'den, seviye 3) tanımaz. 0.19, 0.20 ve
-0.21 aynı biçimi kullanır, 0.18'den hız ve bellekte ayrılır; değişen tek dosyalar 2^28 bazdan uzun dizide `-4`'ünkilerdir (0.20'den beri
+açar; 0.16 biçim 7'yi ve biçim 4'ün kimlik 3 ve 4'ünü, 0.17 biçim 4'ün kimlik 5 ve 6'sını (0.18'den, seviye 3) tanımaz. 0.19'dan 1.0'a
+kadar aynı biçim kullanılır, fark 0.18'den hız ve bellektedir; değişen tek dosyalar 2^28 bazdan uzun dizide `-4`'ünkilerdir (0.20'den beri
 orada başka ayar seçilir; ayar başlıktadır, 0.17 ve sonrası bu dosyaları açar).
 
 **kip 2:** ardından özgün dosyanın `boy` baytı.

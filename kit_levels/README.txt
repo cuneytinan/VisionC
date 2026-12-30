@@ -1,7 +1,7 @@
 VisionC seviye tablosu kiti
 ===========================
 
-Ne yapar: VisionC'nin (0.21) bütün seviyelerini (0-5) bütün veri setlerinde koşar. Her ölçüm: sıkıştır, aç, özgün diziyle bayt bayt
+Ne yapar: VisionC'nin (1.0) bütün seviyelerini (0-5) bütün veri setlerinde koşar. Her ölçüm: sıkıştır, aç, özgün diziyle bayt bayt
 karşılaştır; süre ve tepe bellek kaydedilir. Ayrıca chr21'de seviye 4 ve 5 için bellek ızgarası (-M 1G, 2G, 4G).
 
 Veri (kendisi indirir, sha256 ile doğrular):

@@ -18,7 +18,8 @@ A lossless DNA compressor. One C file, no dependencies, no floating point.
   instead of 413.
 - Recognizes protein-coding sequence (codon model): it tracks the reading frame and the strand. Bacterial genomes shrink by
   2.4–3.3%; no effect on human DNA.
-- Version: **0.21**.
+- Version: **1.0** (30 December 2026). The file format is fixed: later versions will open the files of 1.0
+  ([`src/FORMAT.md`](src/FORMAT.md)).
 
 ## Measurements on our machine
 
@@ -28,7 +29,8 @@ Every row: compress, decompress, compare byte for byte with the original; all id
 `results/level_table_v021.csv`.
 
 Unless noted otherwise, everything below was measured with 0.21 on 29–30 December 2026, with nothing else running on the machine.
-Times are single measurements.
+Times are single measurements. 1.0 has the compression code of 0.21 and writes the same files; what changed are its messages
+(now in English), `--help` and `--version`.
 
 **Whole human genome** (T2T-CHM13 v2.0, 3,117,292,120 bases):
 
@@ -216,7 +218,8 @@ visionc d output.vc restored            decompress (stops with an error and writ
 |---|---|
 | `-0` … `-5` | Speed/ratio level, default `-2`. `-0` 2 bits per base without pattern search, at disk speed (N, mask and headers kept); `-1` fast core, context models only; `-2` default: fast core + repeat pointers; `-3` strong fast core (more repeat candidates, a second mixer, probability refinement; codon model in coding sequence); `-4` main model, codon model included; `-5` best ratio. Time and memory: [measurements](#measurements-on-our-machine). |
 | `-M budget` | Memory budget (`13.7G`, `14000M` or bytes; G and M are binary units: 1G = 2^30 bytes). Table sizes grow to the largest values that fit; the budget covers the sequence itself and all tables. If not given, tables are sized by sequence length; on sequences longer than 268 M bases ~0.75 bytes per base go to the tables (`-5`: a budget of ~4.4 bytes per base, plus a direct seed index on sequences longer than 2^31 bases: ~10.5 GiB of real memory on the whole human genome; if the machine has less, lower it with `-M`, and the seed index then stays at its normal size). In `-1` and `-2` the tables are fixed; an insufficient budget is an error. |
-| `-q` | Quiet: a single result line (`SONUC ...`). |
+| `-q` | Quiet: a single result line (`RESULT ...`). |
+| `--help`, `--version` | Print the help or the version. |
 | `-H` / `-K` / `-T` | Bits of the context tables / k=20 index / match table (default: by sequence length, at most 22). |
 
 Limits: input up to ~4.29 GB. The whole sequence is kept in memory at 2 bits per base: ~0.25 bytes per base, plus the tables of
@@ -290,8 +293,8 @@ and `src/visionc.c`.
 - **Portability matrix** (`src/test/portability.sh`): 13 compiler/architecture variants × 192 files; the compressed files
   are byte-identical and all decompress correctly. In addition, on data longer than 2^20 bases the default path (verified
   candidates and pattern choice) gives the same file across compiler and architecture variants. One variant runs the AVX2
-  path under the sanitizers; that path writes the same files as the plain C path. The files of 0.21 are those of 0.18, except
-  `-4` on sequences longer than 2^28 bases. Latest result: `results/portability_v021.txt`.
+  path under the sanitizers; that path writes the same files as the plain C path. The files of 1.0 are those of 0.21;
+  files written by 0.16–0.21 open as well. Latest result: `results/portability_v1.0.txt`.
 - **Level table** (`kit_levels/`): 32 datasets × 6 levels; every measurement was decompressed and compared with the original.
 - **Corrupt and random input test** (`src/test/fuzz.py`): with a UBSan + ASan build, random FASTA/binary files, random
   options and corrupted .vc files; 0 errors.
@@ -351,7 +354,8 @@ Kayıpsız DNA sıkıştırıcı. Tek C dosyası, bağımlılık yok, kayan nokt
   1,367 bit/baza, 10,5 GiB bellekle: JARVIS3'ün aynı makinedeki dosyasından %1,22 küçük, 413 yerine 126 dakikada.
 - Protein kodlayan diziyi tanır (kodon modeli): okuma çerçevesini ve zinciri izler. Bakteri genomlarında dosya %2,4–3,3
   küçülür; insan DNA'sında etkisizdir.
-- Sürüm: **0.21**.
+- Sürüm: **1.0** (30 Aralık 2026). Dosya biçimi sabitlendi: sonraki sürümler 1.0'ın dosyalarını açacak
+  ([`src/FORMAT.md`](src/FORMAT.md)).
 
 ## Kendi makinemizde ölçümler
 
@@ -360,7 +364,8 @@ Bütün ölçümler tek makinede: HP Victus dizüstü bilgisayar, AMD Ryzen 7 88
 çalışır. Her satır: sıkıştır, aç, özgün diziyle bayt bayt karşılaştır; hepsi aynı çıktı. Kit `kit_levels/`, ham satırlar
 `results/level_table_v021.csv`.
 
-Aksi yazılmadıkça aşağıdaki her şey 0.21 ile, 29–30 Aralık 2026'da, makinede başka iş yokken ölçüldü. Süreler tek ölçüm.
+Aksi yazılmadıkça aşağıdaki her şey 0.21 ile, 29–30 Aralık 2026'da, makinede başka iş yokken ölçüldü. Süreler tek ölçüm. 1.0'ın
+sıkıştırma kodu 0.21'inkidir ve aynı dosyaları yazar; değişenler iletileri (artık İngilizce), `--help` ve `--version`.
 
 **Bütün insan genomu** (T2T-CHM13 v2.0, 3.117.292.120 baz):
 
@@ -544,7 +549,8 @@ visionc d cikti.vc geri                   aç (özet tutmazsa hata verir ve dosy
 |---|---|
 | `-0` … `-5` | Hız/oran seviyesi, varsayılan `-2`. `-0` desen aramadan 2 bit/baz, disk hızında (N, maske, başlıklar korunur); `-1` hızlı çekirdek, yalnız bağlam modelleri; `-2` varsayılan: hızlı çekirdek + tekrar işaretçileri; `-3` güçlü hızlı çekirdek (daha çok tekrar adayı, ikinci karıştırıcı, olasılık düzeltmesi; kodlayan dizide kodon modeli); `-4` ana model, kodon modeli dahil; `-5` en iyi oran. Süre ve bellek: [ölçümler](#kendi-makinemizde-ölçümler). |
 | `-M bütçe` | Bellek bütçesi (`13.7G`, `14000M` ya da bayt; G ve M ikili birimlerdir: 1G = 2^30 bayt). Tablo boyları bütçeye sığacak en büyük değerlere çıkarılır; bütçe dizinin kendisini ve bütün tabloları kapsar. Verilmezse tablolar dizi boyuna göre seçilir; 268 M bazdan büyük dizide tablolar için baz başına ~0,75 bayt ayrılır (`-5`'te bütçe baz başına ~4,4 bayt, 2^31 bazdan uzun dizide ayrıca doğrudan tohum dizini: bütün insan genomunda gerçek bellek ~10,5 GiB; makinede bu kadar bellek yoksa `-M` ile küçültün, o zaman tohum dizini büyütülmez). `-1` ve `-2`'de tablolar sabittir; bütçe yetmezse hata verir. |
-| `-q` | Sessiz: yalnız tek satır sonuç (`SONUC ...`). |
+| `-q` | Sessiz: yalnız tek satır sonuç (`RESULT ...`). |
+| `--help`, `--version` | Yardımı ya da sürümü yazar. Programın iletileri İngilizcedir. |
 | `-H` / `-K` / `-T` | Bağlam tabloları / k=20 dizini / eşleşme tablosu bit sayısı (varsayılan: dizi boyuna göre, en çok 22). |
 
 Sınırlar: girdi en fazla ~4,29 GB. Dizinin tamamı bellekte 2 bit/baz tutulur: baz başına ~0,25 bayt, üstüne seviyenin tabloları
@@ -614,8 +620,8 @@ yüzden sonuç her yerde aynıdır. Dosya biçiminin ve modelin tam tanımı: `s
 - **Taşınabilirlik matrisi** (`src/test/portability.sh`): 13 derleme/mimari varyantı × 192 dosya; sıkıştırılmış dosyalar
   bayt bayt aynı ve hepsi doğru açılıyor. Ayrıca 2^20 bazdan uzun verilerde varsayılan yol (doğrulamalı aday ve desen seçimi)
   derleyici ve mimari varyantları arasında aynı dosyayı veriyor. Varyantlardan biri AVX2 yolunu temizleyicilerle koşar; bu
-  yol düz C yoluyla aynı dosyaları yazıyor. 0.21'in dosyaları 0.18'inkilerle aynı; tek fark 2^28 bazdan uzun dizide `-4`.
-  Son sonuç: `results/portability_v021.txt`.
+  yol düz C yoluyla aynı dosyaları yazıyor. 1.0'ın dosyaları 0.21'inkilerle aynı;
+  0.16–0.21'in yazdığı dosyalar da açılıyor. Son sonuç: `results/portability_v1.0.txt`.
 - **Seviye tablosu** (`kit_levels/`): 32 veri × 6 seviye; her ölçüm açılıp özgün diziyle karşılaştırıldı.
 - **Bozuk ve rastgele girdi testi** (`src/test/fuzz.py`): UBSan + ASan derlemesiyle rastgele FASTA/ikili dosyalar, rastgele
   seçenekler ve bozulmuş .vc dosyaları; hata 0.

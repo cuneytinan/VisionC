@@ -17,7 +17,7 @@ def vc_oku(p):
     t = open(p, errors='replace').read()
     if p.endswith('.csv'):
         return [tuple(map(int, l.split(','))) for l in t.split('\n')[1:] if l]
-    return [(int(i), int(b)) for b, i in re.findall(r'cikti (\d+) bayt i=(\d+)', t)]
+    return [(int(i), int(b)) for b, i in re.findall(r'(?:cikti|out) (\d+) (?:bayt|bytes) i=(\d+)', t)]
 
 
 def j_oku(p):
