@@ -18,6 +18,8 @@ A lossless DNA compressor. One C file, no dependencies, no floating point.
   brings the whole human genome to 1.458 bits/base in about 6 minutes with 0.8 GiB of memory, `-3` to 1.413 bits/base in about
   13 minutes; `-5` reaches 1.367 bits/base with 10.5 GiB: 1.22% smaller than JARVIS3's file on the same machine, in 126 minutes
   instead of 413.
+- Genomes with many chromosome copies shrink much further: the 10.4-billion-base genome of the hybrid sugarcane POJ2878 takes 0.266
+  bits/base with `-5`.
 - Recognizes protein-coding sequence (codon model): it tracks the reading frame and the strand. Bacterial genomes shrink by
   2.4–3.3%; no effect on human DNA.
 - Version: **1.0** (30 December 2026). The file format is fixed: later versions will open the files of 1.0
@@ -76,6 +78,29 @@ its first 27 M bases take 0.99. Following repeats is what pays here: `-2` is alr
 than `-5`. The Y was measured on a 2-core virtual machine, the virus with the rows above; every file was decompressed and
 compared with the original.
 
+**Very repetitive whole genomes** (bytes · bits/base):
+
+| Level | Hybrid sugarcane POJ2878 (10,372,160,280 bases) | Beetle *Tribolium madens* (362,943,049 bases) | Parasite *Trichomonas vaginalis* (181,427,070 bases) |
+|---|---|---|---|
+| `-0` | 2,593,040,503 · 2.0000 | 90,735,802 · 2.0000 | 45,356,804 · 2.0000 |
+| `-1` | 1,961,295,954 · 1.5127 | 40,454,634 · 0.8917 | 23,897,999 · 1.0538 |
+| `-2` | 472,315,833 · 0.3643 | 30,607,872 · 0.6747 | 16,095,753 · 0.7097 |
+| `-3` | 373,046,073 · 0.2877 | 29,659,229 · 0.6537 | 15,304,420 · 0.6748 |
+| `-4` | 363,920,809 · 0.2807 | 29,282,428 · 0.6454 | 14,725,396 · 0.6493 |
+| `-5` | 344,989,490 · 0.2661 | 29,276,936 · 0.6453 | 14,718,384 · 0.6490 |
+
+POJ2878 is a polyploid hybrid of two species (*Saccharum officinarum* × *S. spontaneum*): its assembly has 118 chromosomes, with 10
+to 13 similar copies in each chromosome group. That is why the value is so low; a single copy (8g1) on its own takes 1.05 bits/base
+with `-2`. 0.2661 is the lowest value we have measured on the genome of a single organism. Because of the input limit (~4.29 GB),
+the ten chromosome groups and the unplaced sequences were compressed as 11 separate files; the table gives the sum. Our lowest value
+on a pure species is the wild sugarcane *S. spontaneum* Ss02: 0.4089 with `-2`. Another hybrid, XTT22, takes 0.5008 with `-2` (other
+levels not measured on either).
+
+Only the letters A, C, G and T were compressed, without N and headers. Measured with 1.0 on 30–31 December 2026 (Ss02 and XTT22 on a
+2-core virtual machine); every file was decompressed and compared with the original. The jobs ran side by side, so no times are
+given. No other tool was measured on these genomes. NCBI: GCA_060231685.1, GCA_965279765.1, GCA_026262505.2, GCA_057375055.1,
+GCA_042768165.1; raw rows in `results/repetitive_genomes.csv`.
+
 Time and memory on chromosome 21 (compression / decompression / peak memory): `-0` 0.2 s / 0.1 s / 12 MB · `-1` 1.7 s / 1.8 s / 43 MB ·
 `-2` 4.1 s / 4.3 s / 107 MB · `-3` 7.7 s / 8.1 s / 300 MB · `-4` 44 s / 45 s / 612 MB · `-5` 58 s / 59 s / 740 MB.
 Decompression takes about as long as compression.
@@ -93,6 +118,8 @@ The table covers 32 datasets: our own set, the 17 sequences of DNAcorpus, the fl
   human another 1.8–2.5% down on chromosomes and 3.1% on the whole genome, in about twice the time; `-4` another 1.4–1.6% on
   chromosomes (5.5–5.7× the time of `-3`) and 2.2% on the whole genome (9×); `-5` adds 0.1–0.5% on chromosomes (1.3–1.6× the
   time) and 1.1% on the whole genome (7% more time, 3.7× the memory).
+- **Genomes with many chromosome copies** (polyploid plants): on sugarcane `-3` is 21% smaller than `-2`, and `-5` another 7.5%
+  smaller than `-3`.
 - **Why `-2` is the default:** within minutes and with little memory, a file 8–11% smaller than `-1` in human. `-3` is the next
   step: about twice the time; its memory grows from 107 to 300 MB on chromosome 21, but only from 0.8 to 1.0 GiB on the whole
   genome. From `-3` to the main model (`-4`) the time grows 4–6-fold (9× on the whole genome).
@@ -376,6 +403,8 @@ Kayıpsız DNA sıkıştırıcı. Tek C dosyası, bağımlılık yok, kayan nokt
 - Altı seviye: `-0` (desen aramadan 2 bit, disk hızında) ile `-5` (en iyi oran) arası. Varsayılan `-2` bütün insan
   genomunu yaklaşık 6 dakikada ve 0,8 GiB bellekle 1,458 bit/baza indirir, `-3` yaklaşık 13 dakikada 1,413 bit/baza; `-5`
   1,367 bit/baza, 10,5 GiB bellekle: JARVIS3'ün aynı makinedeki dosyasından %1,22 küçük, 413 yerine 126 dakikada.
+- Çok kopyalı genomlarda dosya çok daha küçülür: melez şeker kamışı POJ2878'in 10,4 milyar bazlık genomu `-5` ile 0,266 bit/baza
+  iner.
 - Protein kodlayan diziyi tanır (kodon modeli): okuma çerçevesini ve zinciri izler. Bakteri genomlarında dosya %2,4–3,3
   küçülür; insan DNA'sında etkisizdir.
 - Sürüm: **1.0** (30 Aralık 2026). Dosya biçimi sabitlendi: sonraki sürümler 1.0'ın dosyalarını açacak
@@ -432,6 +461,28 @@ kromozomu, tek başına sıkıştırıldı. Son 30 M bazının neredeyse tamamı
 27 M bazı 0,99. Burada kazandıran, tekrarları izlemek: `-2` şimdiden 0,5'in altında, `-4` de `-5`'ten 2.395 bayt küçük. Y, 2
 çekirdekli bir sanal makinede ölçüldü, virüs yukarıdaki satırlarla birlikte; her dosya açılıp özgün diziyle karşılaştırıldı.
 
+**Çok tekrarlı bütün genomlar** (bayt · bit/baz):
+
+| Seviye | Melez şeker kamışı POJ2878 (10.372.160.280 baz) | Böcek *Tribolium madens* (362.943.049 baz) | Parazit *Trichomonas vaginalis* (181.427.070 baz) |
+|---|---|---|---|
+| `-0` | 2.593.040.503 · 2,0000 | 90.735.802 · 2,0000 | 45.356.804 · 2,0000 |
+| `-1` | 1.961.295.954 · 1,5127 | 40.454.634 · 0,8917 | 23.897.999 · 1,0538 |
+| `-2` | 472.315.833 · 0,3643 | 30.607.872 · 0,6747 | 16.095.753 · 0,7097 |
+| `-3` | 373.046.073 · 0,2877 | 29.659.229 · 0,6537 | 15.304.420 · 0,6748 |
+| `-4` | 363.920.809 · 0,2807 | 29.282.428 · 0,6454 | 14.725.396 · 0,6493 |
+| `-5` | 344.989.490 · 0,2661 | 29.276.936 · 0,6453 | 14.718.384 · 0,6490 |
+
+POJ2878 iki türün (*Saccharum officinarum* × *S. spontaneum*) çok takımlı melezi: dizisinde 118 kromozom, her kromozom grubunda
+10–13 benzer kopya var. Değerin düşük olmasının sebebi bu; tek bir kopya (8g1) kendi başına `-2` ile 1,05 bit/baz tutuyor. 0,2661,
+tek bir canlının genomunda ölçtüğümüz en düşük değer. Girdi sınırı (~4,29 GB) yüzünden on kromozom grubu ve yerleşmemiş diziler 11
+ayrı dosya olarak sıkıştırıldı; tablo toplamı veriyor. Saf türlerde en düşük ölçümümüz yabani şeker kamışı *S. spontaneum* Ss02:
+`-2` ile 0,4089. Başka bir melez, XTT22, `-2` ile 0,5008 (ikisinde de öteki seviyeler ölçülmedi).
+
+Yalnız A, C, G, T harfleri sıkıştırıldı; N'ler ve başlıklar dışarıda. 1.0 ile, 30–31 Aralık 2026'da ölçüldü (Ss02 ve XTT22 2
+çekirdekli bir sanal makinede); bütün dosyalar açılıp özgün diziyle karşılaştırıldı. İşler yan yana koştuğu için süre verilmiyor. Bu
+genomlarda başka araç ölçülmedi. NCBI: GCA_060231685.1, GCA_965279765.1, GCA_026262505.2, GCA_057375055.1, GCA_042768165.1; ham
+satırlar `results/repetitive_genomes.csv`.
+
 Kromozom 21'de süre ve bellek (sıkıştırma / açma / tepe bellek): `-0` 0,2 s / 0,1 s / 12 MB · `-1` 1,7 s / 1,8 s / 43 MB ·
 `-2` 4,1 s / 4,3 s / 107 MB · `-3` 7,7 s / 8,1 s / 300 MB · `-4` 44 s / 45 s / 612 MB · `-5` 58 s / 59 s / 740 MB.
 Açma süresi sıkıştırmayla aynı düzeydedir.
@@ -449,6 +500,7 @@ daha küçük (ortanca; %0,25–2,3), süresi `-3`'ün 5,5 katı (ortanca; 4,4�
   kromozomlarda %1,8–2,5, bütün genomda %3,1 daha küçültüyor, süre yaklaşık iki kat; `-4` kromozomlarda bir %1,4–1,6 daha (süresi
   `-3`'ün 5,5–5,7 katı), bütün genomda %2,2 (9 katı); `-5` kromozomlarda %0,1–0,5 (süre 1,3–1,6 kat), bütün genomda %1,1 ekliyor
   (süre %7 uzun, bellek 3,7 kat).
+- **Çok kopyalı genomlar** (çok takımlı bitkiler): şeker kamışında `-3`, `-2`'den %21 küçük; `-5`, `-3`'ten %7,5 daha küçük.
 - **Neden varsayılan `-2`:** dakikalar içinde ve az bellekle, insanda `-1`'den %8–11 küçük dosya. Sonraki basamak `-3`: süre
   yaklaşık iki kat; belleği kromozom 21'de 107'den 300 MB'a, bütün genomda ise yalnız 0,8'den 1,0 GiB'a çıkıyor. `-3`'ten ana
   modele (`-4`) geçişte süre 4–6 kat artıyor (bütün genomda 9 kat).
