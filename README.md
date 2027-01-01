@@ -18,8 +18,8 @@ A lossless DNA compressor. One C file, no dependencies, no floating point.
   brings the whole human genome to 1.458 bits/base in about 6 minutes with 0.8 GiB of memory, `-3` to 1.413 bits/base in about
   13 minutes; `-5` reaches 1.367 bits/base with 10.5 GiB: 1.22% smaller than JARVIS3's file on the same machine, in 126 minutes
   instead of 413.
-- Genomes with many chromosome copies shrink much further: the 10.4-billion-base genome of the hybrid sugarcane POJ2878 takes 0.266
-  bits/base with `-5`.
+- Genomes with many chromosome copies shrink much further: the 10.4-billion-base genome of the hybrid sugarcane POJ2878 takes 0.264
+  bits/base with `-5 -M 6G`.
 - Recognizes protein-coding sequence (codon model): it tracks the reading frame and the strand. Bacterial genomes shrink by
   2.4–3.3%; no effect on human DNA.
 - Version: **1.0** (30 December 2026). The file format is fixed: later versions will open the files of 1.0
@@ -88,18 +88,34 @@ compared with the original.
 | `-3` | 373,046,073 · 0.2877 | 29,659,229 · 0.6537 | 15,304,420 · 0.6748 |
 | `-4` | 363,920,809 · 0.2807 | 29,282,428 · 0.6454 | 14,725,396 · 0.6493 |
 | `-5` | 344,989,490 · 0.2661 | 29,276,936 · 0.6453 | 14,718,384 · 0.6490 |
+| `-5 -M 6G` | 342,543,289 · 0.2642 | – | – |
 
 POJ2878 is a polyploid hybrid of two species (*Saccharum officinarum* × *S. spontaneum*): its assembly has 118 chromosomes, with 10
 to 13 similar copies in each chromosome group. That is why the value is so low; a single copy (8g1) on its own takes 1.05 bits/base
-with `-2`. 0.2661 is the lowest value we have measured on the genome of a single organism. Because of the input limit (~4.29 GB),
+with `-2`. 0.2642 is the lowest value we have measured on the genome of a single organism. Because of the input limit (~4.29 GB),
 the ten chromosome groups and the unplaced sequences were compressed as 11 separate files; the table gives the sum. Our lowest value
-on a pure species is the wild sugarcane *S. spontaneum* Ss02: 0.4089 with `-2`. Another hybrid, XTT22, takes 0.5008 with `-2` (other
-levels not measured on either).
+on a pure species is the wild sugarcane *S. spontaneum* Ss02 (9,322,940,696 bases): 344,525,227 bytes, 0.2956, with `-5` and 0.4089
+with `-2`. Another hybrid, XTT22, takes 0.5008 with `-2` (other levels not measured).
 
-Only the letters A, C, G and T were compressed, without N and headers. Measured with 1.0 on 30–31 December 2026 (Ss02 and XTT22 on a
-2-core virtual machine); every file was decompressed and compared with the original. The jobs ran side by side, so no times are
-given. No other tool was measured on these genomes. NCBI: GCA_060231685.1, GCA_965279765.1, GCA_026262505.2, GCA_057375055.1,
-GCA_042768165.1; raw rows in `results/repetitive_genomes.csv`.
+**Side by side with JARVIS3 on one part**: chromosome group 4 of POJ2878, 1,042,252,777 bases in 12 similar copies, same laptop:
+
+| | Bytes | bits/base | Peak memory |
+|---|---|---|---|
+| VisionC `-5 -M 6G` | 31,910,877 | 0.2449 | 4,932 MB |
+| JARVIS3 -l 36 | 32,260,825 | 0.2476 | 5,726 MB |
+| JARVIS3, Run56 setting | 32,707,028 | 0.2510 | 13,598 MB |
+| VisionC `-5` | 32,807,291 | 0.2518 | 3,268 MB |
+| VisionC `-4` | 34,051,232 | 0.2614 | 996 MB |
+| VisionC `-3` | 34,875,956 | 0.2677 | 540 MB |
+
+The two tools are close here. JARVIS3 -l 36 is 1.7% smaller than plain `-5`; with more memory (`-M 6G`) VisionC is 1.1% smaller than
+JARVIS3 -l 36. Compression took roughly 45 minutes with `-5 -M 6G` and roughly 3 hours with either JARVIS3 setting. The rest of the
+genome was not measured with JARVIS3, and its -l 37 was not tried: it did not fit into 15 GB in a small trial.
+
+Only the letters A, C, G and T were compressed, without N and headers. Measured with 1.0 between 30 December 2026 and 2 January 2027
+(Ss02 `-2` and XTT22 on a 2-core virtual machine). Every VisionC file and the JARVIS3 -l 36 file were decompressed and compared with
+the original; the Run56 file was not. Other jobs were running at the same time, so the times are only rough. NCBI: GCA_060231685.1,
+GCA_965279765.1, GCA_026262505.2, GCA_057375055.1, GCA_042768165.1; raw rows in `results/repetitive_genomes.csv`.
 
 Time and memory on chromosome 21 (compression / decompression / peak memory): `-0` 0.2 s / 0.1 s / 12 MB · `-1` 1.7 s / 1.8 s / 43 MB ·
 `-2` 4.1 s / 4.3 s / 107 MB · `-3` 7.7 s / 8.1 s / 300 MB · `-4` 44 s / 45 s / 612 MB · `-5` 58 s / 59 s / 740 MB.
@@ -119,7 +135,8 @@ The table covers 32 datasets: our own set, the 17 sequences of DNAcorpus, the fl
   chromosomes (5.5–5.7× the time of `-3`) and 2.2% on the whole genome (9×); `-5` adds 0.1–0.5% on chromosomes (1.3–1.6× the
   time) and 1.1% on the whole genome (7% more time, 3.7× the memory).
 - **Genomes with many chromosome copies** (polyploid plants): on sugarcane `-3` is 21% smaller than `-2`, and `-5` another 7.5%
-  smaller than `-3`.
+  smaller than `-3`. Giving `-5` more memory can help: `-M 6G` took 0.7% off the whole genome, and up to 2.7% off a single
+  chromosome group.
 - **Why `-2` is the default:** within minutes and with little memory, a file 8–11% smaller than `-1` in human. `-3` is the next
   step: about twice the time; its memory grows from 107 to 300 MB on chromosome 21, but only from 0.8 to 1.0 GiB on the whole
   genome. From `-3` to the main model (`-4`) the time grows 4–6-fold (9× on the whole genome).
@@ -403,8 +420,8 @@ Kayıpsız DNA sıkıştırıcı. Tek C dosyası, bağımlılık yok, kayan nokt
 - Altı seviye: `-0` (desen aramadan 2 bit, disk hızında) ile `-5` (en iyi oran) arası. Varsayılan `-2` bütün insan
   genomunu yaklaşık 6 dakikada ve 0,8 GiB bellekle 1,458 bit/baza indirir, `-3` yaklaşık 13 dakikada 1,413 bit/baza; `-5`
   1,367 bit/baza, 10,5 GiB bellekle: JARVIS3'ün aynı makinedeki dosyasından %1,22 küçük, 413 yerine 126 dakikada.
-- Çok kopyalı genomlarda dosya çok daha küçülür: melez şeker kamışı POJ2878'in 10,4 milyar bazlık genomu `-5` ile 0,266 bit/baza
-  iner.
+- Çok kopyalı genomlarda dosya çok daha küçülür: melez şeker kamışı POJ2878'in 10,4 milyar bazlık genomu `-5 -M 6G` ile 0,264
+  bit/baza iner.
 - Protein kodlayan diziyi tanır (kodon modeli): okuma çerçevesini ve zinciri izler. Bakteri genomlarında dosya %2,4–3,3
   küçülür; insan DNA'sında etkisizdir.
 - Sürüm: **1.0** (30 Aralık 2026). Dosya biçimi sabitlendi: sonraki sürümler 1.0'ın dosyalarını açacak
@@ -471,17 +488,34 @@ kromozomu, tek başına sıkıştırıldı. Son 30 M bazının neredeyse tamamı
 | `-3` | 373.046.073 · 0,2877 | 29.659.229 · 0,6537 | 15.304.420 · 0,6748 |
 | `-4` | 363.920.809 · 0,2807 | 29.282.428 · 0,6454 | 14.725.396 · 0,6493 |
 | `-5` | 344.989.490 · 0,2661 | 29.276.936 · 0,6453 | 14.718.384 · 0,6490 |
+| `-5 -M 6G` | 342.543.289 · 0,2642 | – | – |
 
 POJ2878 iki türün (*Saccharum officinarum* × *S. spontaneum*) çok takımlı melezi: dizisinde 118 kromozom, her kromozom grubunda
-10–13 benzer kopya var. Değerin düşük olmasının sebebi bu; tek bir kopya (8g1) kendi başına `-2` ile 1,05 bit/baz tutuyor. 0,2661,
+10–13 benzer kopya var. Değerin düşük olmasının sebebi bu; tek bir kopya (8g1) kendi başına `-2` ile 1,05 bit/baz tutuyor. 0,2642,
 tek bir canlının genomunda ölçtüğümüz en düşük değer. Girdi sınırı (~4,29 GB) yüzünden on kromozom grubu ve yerleşmemiş diziler 11
-ayrı dosya olarak sıkıştırıldı; tablo toplamı veriyor. Saf türlerde en düşük ölçümümüz yabani şeker kamışı *S. spontaneum* Ss02:
-`-2` ile 0,4089. Başka bir melez, XTT22, `-2` ile 0,5008 (ikisinde de öteki seviyeler ölçülmedi).
+ayrı dosya olarak sıkıştırıldı; tablo toplamı veriyor. Saf türlerde en düşük ölçümümüz yabani şeker kamışı *S. spontaneum* Ss02
+(9.322.940.696 baz): `-5` ile 344.525.227 bayt, 0,2956; `-2` ile 0,4089. Başka bir melez, XTT22, `-2` ile 0,5008 (öteki seviyeler
+ölçülmedi).
 
-Yalnız A, C, G, T harfleri sıkıştırıldı; N'ler ve başlıklar dışarıda. 1.0 ile, 30–31 Aralık 2026'da ölçüldü (Ss02 ve XTT22 2
-çekirdekli bir sanal makinede); bütün dosyalar açılıp özgün diziyle karşılaştırıldı. İşler yan yana koştuğu için süre verilmiyor. Bu
-genomlarda başka araç ölçülmedi. NCBI: GCA_060231685.1, GCA_965279765.1, GCA_026262505.2, GCA_057375055.1, GCA_042768165.1; ham
-satırlar `results/repetitive_genomes.csv`.
+**JARVIS3 ile bir parçada yan yana**: POJ2878'in 4. kromozom grubu, 12 benzer kopyada 1.042.252.777 baz, aynı dizüstü:
+
+| | Bayt | bit/baz | Tepe bellek |
+|---|---|---|---|
+| VisionC `-5 -M 6G` | 31.910.877 | 0,2449 | 4.932 MB |
+| JARVIS3 -l 36 | 32.260.825 | 0,2476 | 5.726 MB |
+| JARVIS3, Run56 ayarı | 32.707.028 | 0,2510 | 13.598 MB |
+| VisionC `-5` | 32.807.291 | 0,2518 | 3.268 MB |
+| VisionC `-4` | 34.051.232 | 0,2614 | 996 MB |
+| VisionC `-3` | 34.875.956 | 0,2677 | 540 MB |
+
+İki araç burada birbirine yakın. JARVIS3 -l 36, ayarsız `-5`'ten %1,7 küçük; daha çok bellekle (`-M 6G`) VisionC, JARVIS3 -l 36'dan
+%1,1 küçük. Sıkıştırma `-5 -M 6G` ile kabaca 45 dakika, JARVIS3'ün iki ayarıyla da kabaca 3 saat sürdü. Genomun kalanı JARVIS3 ile
+ölçülmedi; -l 37 de denenmedi, küçük bir denemede 15 GB belleğe sığmadı.
+
+Yalnız A, C, G, T harfleri sıkıştırıldı; N'ler ve başlıklar dışarıda. 1.0 ile, 30 Aralık 2026 – 2 Ocak 2027 arasında ölçüldü (Ss02
+`-2` ve XTT22 2 çekirdekli bir sanal makinede). VisionC'nin bütün dosyaları ve JARVIS3 -l 36'nın dosyası açılıp özgün diziyle
+karşılaştırıldı; Run56'nınki açılmadı. Aynı anda başka işler de koştuğu için süreler kabaca. NCBI: GCA_060231685.1, GCA_965279765.1,
+GCA_026262505.2, GCA_057375055.1, GCA_042768165.1; ham satırlar `results/repetitive_genomes.csv`.
 
 Kromozom 21'de süre ve bellek (sıkıştırma / açma / tepe bellek): `-0` 0,2 s / 0,1 s / 12 MB · `-1` 1,7 s / 1,8 s / 43 MB ·
 `-2` 4,1 s / 4,3 s / 107 MB · `-3` 7,7 s / 8,1 s / 300 MB · `-4` 44 s / 45 s / 612 MB · `-5` 58 s / 59 s / 740 MB.
@@ -500,7 +534,8 @@ daha küçük (ortanca; %0,25–2,3), süresi `-3`'ün 5,5 katı (ortanca; 4,4�
   kromozomlarda %1,8–2,5, bütün genomda %3,1 daha küçültüyor, süre yaklaşık iki kat; `-4` kromozomlarda bir %1,4–1,6 daha (süresi
   `-3`'ün 5,5–5,7 katı), bütün genomda %2,2 (9 katı); `-5` kromozomlarda %0,1–0,5 (süre 1,3–1,6 kat), bütün genomda %1,1 ekliyor
   (süre %7 uzun, bellek 3,7 kat).
-- **Çok kopyalı genomlar** (çok takımlı bitkiler): şeker kamışında `-3`, `-2`'den %21 küçük; `-5`, `-3`'ten %7,5 daha küçük.
+- **Çok kopyalı genomlar** (çok takımlı bitkiler): şeker kamışında `-3`, `-2`'den %21 küçük; `-5`, `-3`'ten %7,5 daha küçük. `-5`'e
+  daha çok bellek vermek işe yarayabiliyor: `-M 6G` bütün genomda %0,7, tek bir kromozom grubunda en çok %2,7 kazandırdı.
 - **Neden varsayılan `-2`:** dakikalar içinde ve az bellekle, insanda `-1`'den %8–11 küçük dosya. Sonraki basamak `-3`: süre
   yaklaşık iki kat; belleği kromozom 21'de 107'den 300 MB'a, bütün genomda ise yalnız 0,8'den 1,0 GiB'a çıkıyor. `-3`'ten ana
   modele (`-4`) geçişte süre 4–6 kat artıyor (bütün genomda 9 kat).
